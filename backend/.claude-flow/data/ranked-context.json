@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "computedAt": 1775842549992,
+  "entries": [
+    {
+      "id": "mem-0",
+      "content": "Feedback\n- [Communication style](feedback_communication.md) — Be honest, disagree when needed, slight humor, strict tone\n\n",
+      "summary": "Feedback",
+      "category": "memory",
+      "confidence": 0.5,
+      "words": [
+        "feedback",
+        "communication",
+        "style",
+        "feedback",
+        "communication",
+        "honest",
+        "disagree",
+        "when",
+        "needed",
+        "slight",
+        "humor",
+        "strict",
+        "tone"
+      ]
+    },
+    {
+      "id": "mem-1",
+      "content": "Project\n- [InAI project state](project_inai.md) — InAI app at /home/hayk/inai, changes made, current issues, architecture notes\n",
+      "summary": "Project",
+      "category": "memory",
+      "confidence": 0.5,
+      "words": [
+        "project",
+        "inai",
+        "project",
+        "state",
+        "project",
+        "inai",
+        "inai",
+        "app",
+        "home",
+        "hayk",
+        "inai",
+        "changes",
+        "made",
+        "current",
+        "issues",
+        "architecture",
+        "notes"
+      ]
+    },
+    {
+      "id": "mem-2",
+      "content": "# Memory Index\n\n- [Admin contact email](user_contact.md) — haykavetisyan337@gmail.com, used for ADMIN_EMAIL error alerts\n",
+      "summary": "# Memory Index",
+      "category": "memory",
+      "confidence": 0.5,
+      "words": [
+        "memory",
+        "index",
+        "admin",
+        "contact",
+        "email",
+        "user",
+        "contact",
+        "haykavetisyan337",
+        "gmail",
+        "com",
+        "used",
+        "for",
+        "admin",
+        "email",
+        "error",
+        "alerts"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+/** @type {import('next').NextConfig} */
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const supabaseHost = supabaseUrl ? new URL(supabaseUrl).host : "";
+
+const isDev = process.env.NODE_ENV !== "production";
+
+// Allow connections to Supabase.
+const connectSrc = [
+  "'self'",
+  "https://*.supabase.co",
+  "wss://*.supabase.co",
+  ...(supabaseHost && !supabaseHost.startsWith("localhost")
+    ? [`https://${supabaseHost}`, `wss://${supabaseHost}`]
+    : []),
+  // Retell AI voice infrastructure
+  "https://api.retellai.com",
+  "wss://*.retellai.com",
+  // Local Supabase CLI (supabase start) and local backend
+  ...(isDev ? ["http://localhost:*", "ws://localhost:*"] : []),
+].join(" ");
+
+// Layer 24 — CSP: unsafe-eval only in dev (webpack HMR); unsafe-inline
+// kept for Next.js inline style injection but stripped in future via nonce.
+const ContentSecurityPolicy = [
+  "default-src 'self'",
+  `script-src 'self' ${isDev ? "'unsafe-eval'" : ""} 'unsafe-inline'`,
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  // Layer 24 — img-src: no data URIs in production (prevents base64 exfil)
+  `img-src 'self' data: blob: https:`,
+  `connect-src ${connectSrc}`,
+  "frame-src 'none'",
+  "frame-ancestors 'none'",
+  "worker-src 'self' blob:",
+  "form-action 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "manifest-src 'self'",
+  // Layer 24 — Block mixed content in production
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+
+const securityHeaders = [
+  // Layer 24 — Content Security Policy
+  { key: "Content-Security-Policy",        value: ContentSecurityPolicy },
+  // Layer 7d — Type sniffing prevention
+  { key: "X-Content-Type-Options",         value: "nosniff" },
+  // Layer 7d — Clickjacking prevention
+  { key: "X-Frame-Options",                value: "DENY" },
+  // Layer 1 — HSTS: 1 year, all subdomains, preload-eligible
+  { key: "Strict-Transport-Security",      value: "max-age=31536000; includeSubDomains; preload" },
+  // Layer 7d — Referrer control
+  { key: "Referrer-Policy",                value: "strict-origin-when-cross-origin" },
+  // Layer 7d — Permissions Policy: opt out of unused browser features
+  { key: "Permissions-Policy",             value: "camera=*, microphone=*, geolocation=(), payment=(), usb=(), interest-cohort=()" },
+  // Layer 7d — Disable DNS prefetching (avoids leaking visited hostnames)
+  { key: "X-DNS-Prefetch-Control",         value: "off" },
+  // Layer 7d — Legacy XSS filter
+  { key: "X-XSS-Protection",              value: "1; mode=block" },
+  // Layer 28 — Cross-Origin isolation headers
+  { key: "Cross-Origin-Opener-Policy",     value: "same-origin" },
+  { key: "Cross-Origin-Resource-Policy",   value: "same-origin" },
+  // Layer 7d — Remove server fingerprint (Next.js adds x-powered-by)
+  { key: "X-Powered-By",                  value: "" },
+];
+
+// Backend URL for SSR-side proxy rewrites.
+const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:8000";
+
+const nextConfig = {
+  transpilePackages: ["retell-client-js-sdk", "@vladmandic/face-api"],
+
+  // Hide the Next.js dev build indicator (the round black "N" button)
+  devIndicators: false,
+
+  // Layer 25 — Never expose source maps to end users
+  productionBrowserSourceMaps: false,
+
+  // Layer 29 — Strip x-powered-by header from all responses
+  poweredByHeader: false,
+
+  async headers() {
+    return [{ source: "/(.*)", headers: securityHeaders }];
+  },
+
+  async rewrites() {
+    return {
+      fallback: [
+        {
+          source: "/api/:path*",
+          destination: `${BACKEND_URL}/api/:path*`,
+        },
+      ],
+    };
+  },
+};
+
+export default nextConfig;

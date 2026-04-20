@@ -1,0 +1,91 @@
+/**
+ * GET  /api/developer/admin-chat  — load conversation with admin
+ * POST /api/developer/admin-chat  — send a message to admin
+ */
+
+import { NextRequest, NextResponse } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+
+async function getDevUser() {
+  const cookieStore = await cookies();
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
+  );
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const svc = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { cookies: { getAll: () => [], setAll: () => {} } },
+  );
+  const { data: profile } = await svc.from("profiles").select("role").eq("id", user.id).single();
+  if (!profile || profile.role !== "developer") return null;
+  return user;
+}
+
+function svc() {
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { cookies: { getAll: () => [], setAll: () => {} } },
+  );
+}
+
+export async function GET() {
+  const user = await getDevUser();
+  if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const db = svc();
+  const { data } = await db
+    .from("dev_messages")
+    .select("*")
+    .eq("developer_id", user.id)
+    .order("created_at", { ascending: true })
+    .limit(200);
+
+  // Mark admin messages as read
+  void db
+    .from("dev_messages")
+    .update({ read_at: new Date().toISOString() })
+    .eq("developer_id", user.id)
+    .eq("sender_role", "admin")
+    .is("read_at", null);
+
+  return NextResponse.json(data ?? []);
+}
+
+export async function POST(req: NextRequest) {
+  // Body size limit
+  const cl = req.headers.get("content-length");
+  if (cl && parseInt(cl, 10) > 8_192) {
+    return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+  }
+
+  const user = await getDevUser();
+  if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json() as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+  const content   = typeof body.content    === "string" ? body.content.trim().slice(0, 4000) : null;
+  const media_url  = typeof body.media_url  === "string" ? body.media_url.slice(0, 1000)        : null;
+  const media_type = ["image", "file", "video"].includes(body.media_type as string)
+    ? (body.media_type as string) : null;
+
+  if (!content && !media_url) return NextResponse.json({ error: "content or media_url required" }, { status: 400 });
+
+  const { data, error } = await svc()
+    .from("dev_messages")
+    .insert({ developer_id: user.id, sender_id: user.id, sender_role: "developer", content, media_url, media_type })
+    .select()
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json(data);
+}
