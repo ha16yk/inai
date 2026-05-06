@@ -26,6 +26,48 @@ const ALLOWED_EXTENSIONS: Record<string, { mime: string; mediaType: "image" | "f
   txt:  { mime: "text/plain",       mediaType: "file"  },
 };
 
+// Magic-byte signatures keyed by extension. A renamed .exe → .jpg fails here
+// even if the extension whitelist passed. Plain text has no signature so we
+// only allow it through if no NUL byte appears in the first kilobyte.
+function startsWith(buf: Uint8Array, sig: number[], offset = 0): boolean {
+  if (buf.length < offset + sig.length) return false;
+  for (let i = 0; i < sig.length; i++) if (buf[offset + i] !== sig[i]) return false;
+  return true;
+}
+
+function magicMatches(ext: string, head: Uint8Array): boolean {
+  switch (ext) {
+    case "jpg":
+    case "jpeg":
+      return startsWith(head, [0xff, 0xd8, 0xff]);
+    case "png":
+      return startsWith(head, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    case "gif":
+      return startsWith(head, [0x47, 0x49, 0x46, 0x38]); // GIF8
+    case "webp":
+      // RIFF....WEBP
+      return startsWith(head, [0x52, 0x49, 0x46, 0x46]) && startsWith(head, [0x57, 0x45, 0x42, 0x50], 8);
+    case "mp4":
+      // ....ftyp at byte offset 4
+      return startsWith(head, [0x66, 0x74, 0x79, 0x70], 4);
+    case "pdf":
+      return startsWith(head, [0x25, 0x50, 0x44, 0x46, 0x2d]); // %PDF-
+    case "doc":
+      // OLE compound (legacy .doc)
+      return startsWith(head, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    case "docx":
+      // Zip container (PK\x03\x04)
+      return startsWith(head, [0x50, 0x4b, 0x03, 0x04]);
+    case "txt": {
+      const sample = head.subarray(0, Math.min(head.length, 1024));
+      for (const b of sample) if (b === 0x00) return false;
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
 export async function POST(req: NextRequest) {
   const cookieStore = await cookies();
   const supabase = createServerClient(
@@ -62,6 +104,15 @@ export async function POST(req: NextRequest) {
   const contentType = allowed.mime;
 
   const buffer = await file.arrayBuffer();
+
+  // Magic-byte validation — defense against extension spoofing.
+  const head = new Uint8Array(buffer.slice(0, 1024));
+  if (!magicMatches(rawExt, head)) {
+    return NextResponse.json(
+      { error: `File contents do not match .${rawExt} signature` },
+      { status: 415 },
+    );
+  }
 
   // Use service role for upload to bypass RLS on storage
   const svc = createServerClient(

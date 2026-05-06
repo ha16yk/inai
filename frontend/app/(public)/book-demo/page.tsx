@@ -9,6 +9,7 @@ import { Footer } from "@/components/layout/Footer";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
+import { useT } from "@/lib/i18n/context";
 
 const FloatingOrb = dynamic(
   () => import("@/components/3d/FloatingOrb").then((m) => m.FloatingOrb),
@@ -17,40 +18,7 @@ const FloatingOrb = dynamic(
 
 // ── Static data ────────────────────────────────────────────────────────────
 
-const WHAT_YOU_GET = [
-  "Live demo tailored to your industry",
-  "Honest assessment — we'll tell you if AI won't help",
-  "Fixed-price quote within 24 hours",
-  "Clear deployment roadmap (2–8 weeks)",
-  "No commitment required",
-] as const;
-
-const PROCESS_STEPS = [
-  {
-    number: "01",
-    label: "Discovery Call",
-    desc: "30 minutes. You describe the problem, we ask the right questions and show the closest live demo.",
-    time: "Today",
-  },
-  {
-    number: "02",
-    label: "Custom Scope",
-    desc: "We write a detailed technical scope specific to your stack, data, and workflows.",
-    time: "Within 24 h",
-  },
-  {
-    number: "03",
-    label: "Fixed Quote",
-    desc: "One number. No hourly billing surprises. You see exactly what you're getting and what it costs.",
-    time: "Within 48 h",
-  },
-  {
-    number: "04",
-    label: "Build & Deploy",
-    desc: "We build, test, and hand over a production-ready system. You get the source code.",
-    time: "2–8 weeks",
-  },
-] as const;
+const PROCESS_TIMES = ["Today", "Within 24 h", "Within 48 h", "2–8 weeks"];
 
 const INDUSTRIES = [
   "Retail & E-commerce",
@@ -85,6 +53,7 @@ type FormErrors = Partial<Record<"name" | "email", string>>;
 // ── Page ───────────────────────────────────────────────────────────────────
 
 export default function BookDemoPage() {
+  const t = useT();
   const { toast } = useToast();
 
   const [form, setForm] = useState<FormState>({
@@ -104,10 +73,10 @@ export default function BookDemoPage() {
 
   async function submit() {
     const newErrors: FormErrors = {};
-    if (!form.name.trim())  newErrors.name  = "Full name is required";
-    if (!form.email.trim()) newErrors.email = "Work email is required";
+    if (!form.name.trim())  newErrors.name  = t("bookDemo.form.errors.nameRequired");
+    if (!form.email.trim()) newErrors.email = t("bookDemo.form.errors.emailRequired");
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
-      newErrors.email = "Enter a valid email address";
+      newErrors.email = t("bookDemo.form.errors.emailInvalid");
     if (Object.keys(newErrors).length) { setErrors(newErrors); return; }
     setErrors({});
     setSubmitting(true);
@@ -131,10 +100,10 @@ export default function BookDemoPage() {
       if (res.ok) {
         setDone(true);
       } else {
-        toast({ type: "error", title: "Something went wrong", message: "Please try again or email us directly." });
+        toast({ type: "error", title: t("bookDemo.form.submitError.title"), message: t("bookDemo.form.submitError.message") });
       }
     } catch {
-      toast({ type: "error", title: "Network error", message: "Check your connection and try again." });
+      toast({ type: "error", title: t("bookDemo.form.networkError.title"), message: t("bookDemo.form.networkError.message") });
     } finally {
       setSubmitting(false);
     }
@@ -152,27 +121,33 @@ export default function BookDemoPage() {
             {/* Left — value prop */}
             <div className="flex flex-col gap-10 lg:sticky lg:top-28">
               <div className="flex flex-col gap-5">
-                <BracketLabel variant="cyan">Free · 30 Minutes · No Commitment</BracketLabel>
+                <BracketLabel variant="cyan">{t("bookDemo.badge")}</BracketLabel>
                 <h1 className="font-display text-[clamp(2.4rem,4.5vw,4rem)] font-black tracking-tight text-text-primary leading-none">
-                  Book Your<br />
-                  <span className="text-cyan-primary">Discovery Call.</span>
+                  {t("bookDemo.headline")}<br />
+                  <span className="text-cyan-primary">{t("bookDemo.headlineAccent")}</span>
                 </h1>
                 <p className="font-body text-sm text-text-secondary leading-relaxed max-w-md">
-                  Tell us what you need. We show you a live demo of the closest solution,
-                  answer every question, and send you a fixed-price quote within 24 hours.
+                  {t("bookDemo.sub")}
                 </p>
               </div>
 
               {/* What's included */}
               <div className="flex flex-col gap-3">
                 <span className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
-                  What you get
+                  {t("bookDemo.form.whatYouGet")}
                 </span>
                 <ul className="flex flex-col gap-3">
-                  {WHAT_YOU_GET.map((item) => (
-                    <li key={item} className="flex items-start gap-3">
+                  {[0, 1, 2, 3].map((i) => (
+                    <li key={i} className="flex items-start gap-3">
                       <span className="mt-0.5 shrink-0 text-cyan-primary font-mono text-xs">◈</span>
-                      <span className="font-body text-sm text-text-secondary leading-snug">{item}</span>
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-body text-sm text-text-secondary leading-snug">
+                          {t(`bookDemo.valueProps.${i}.label`)}
+                        </span>
+                        <span className="font-mono text-[9px] text-text-muted">
+                          {t(`bookDemo.valueProps.${i}.sub`)}
+                        </span>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -197,23 +172,22 @@ export default function BookDemoPage() {
                     <span className="font-display text-5xl text-cyan-primary leading-none">◈</span>
                     <div className="flex flex-col gap-2">
                       <h2 className="font-display text-2xl font-black text-text-primary">
-                        Request Received
+                        {t("bookDemo.success.headline")}
                       </h2>
                       <p className="font-body text-sm text-text-secondary leading-relaxed">
-                        We&apos;ll reach out to{" "}
-                        <span className="text-text-primary font-medium">{form.email}</span>{" "}
-                        within a few hours to confirm your slot.
+                        {t("bookDemo.success.sub")}{" "}
+                        <span className="text-text-primary font-medium">{form.email}</span>
                       </p>
                     </div>
                     <div className="flex flex-col gap-2 pt-4 border-t border-bg-border">
                       <span className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
-                        While you wait
+                        {t("bookDemo.success.checkEmail")}
                       </span>
                       <Link
                         href="/solutions"
                         className="font-mono text-xs text-cyan-primary hover:text-text-primary tracking-widest uppercase transition-colors"
                       >
-                        Browse all 73 solutions →
+                        {t("bookDemo.success.browseSolutions")} →
                       </Link>
                     </div>
                   </motion.div>
@@ -226,7 +200,7 @@ export default function BookDemoPage() {
                   >
                     {/* Name + Email */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                      <Field label="Full Name" required error={errors.name}>
+                      <Field label={t("bookDemo.form.fullName")} required error={errors.name}>
                         <input
                           type="text"
                           value={form.name}
@@ -235,7 +209,7 @@ export default function BookDemoPage() {
                           className={inputCls(!!errors.name)}
                         />
                       </Field>
-                      <Field label="Work Email" required error={errors.email}>
+                      <Field label={t("bookDemo.form.workEmail")} required error={errors.email}>
                         <input
                           type="email"
                           value={form.email}
@@ -248,7 +222,7 @@ export default function BookDemoPage() {
 
                     {/* Company + Phone */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                      <Field label="Company Name">
+                      <Field label={t("bookDemo.form.company")}>
                         <input
                           type="text"
                           value={form.company}
@@ -257,7 +231,7 @@ export default function BookDemoPage() {
                           className={inputCls(false)}
                         />
                       </Field>
-                      <Field label="Phone">
+                      <Field label={t("bookDemo.form.phone")}>
                         <input
                           type="tel"
                           value={form.phone}
@@ -270,39 +244,39 @@ export default function BookDemoPage() {
 
                     {/* Industry + Team size */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                      <Field label="Industry">
+                      <Field label={t("bookDemo.form.industry")}>
                         <select
                           value={form.industry}
                           onChange={set("industry")}
                           className={inputCls(false) + " cursor-pointer"}
                         >
-                          <option value="">Select industry…</option>
+                          <option value="">{t("bookDemo.form.industryPlaceholder")}</option>
                           {INDUSTRIES.map((ind) => (
                             <option key={ind} value={ind}>{ind}</option>
                           ))}
                         </select>
                       </Field>
-                      <Field label="Team Size">
+                      <Field label={t("bookDemo.form.teamSize")}>
                         <select
                           value={form.team_size}
                           onChange={set("team_size")}
                           className={inputCls(false) + " cursor-pointer"}
                         >
-                          <option value="">Select size…</option>
+                          <option value="">{t("bookDemo.form.teamSizePlaceholder")}</option>
                           {TEAM_SIZES.map((s) => (
-                            <option key={s} value={s}>{s} people</option>
+                            <option key={s} value={s}>{s} {t("bookDemo.form.peopleSuffix")}</option>
                           ))}
                         </select>
                       </Field>
                     </div>
 
                     {/* Challenge */}
-                    <Field label="What's your biggest operational challenge?">
+                    <Field label={t("bookDemo.form.challenge")}>
                       <textarea
                         value={form.message}
                         onChange={set("message")}
                         rows={5}
-                        placeholder="e.g. We spend 3 hours a day manually entering invoice data and our team keeps making mistakes that cost us money..."
+                        placeholder={t("bookDemo.form.challengePlaceholder")}
                         className={inputCls(false) + " resize-none"}
                       />
                     </Field>
@@ -327,10 +301,10 @@ export default function BookDemoPage() {
                         loading={submitting}
                         className="w-full"
                       >
-                        Book My Free Demo →
+                        {submitting ? t("bookDemo.form.submitting") : t("bookDemo.form.submit")}
                       </Button>
                       <p className="font-mono text-[10px] text-text-muted text-center tracking-wide">
-                        Typically respond within a few hours · No spam · Cancel any time
+                        {t("bookDemo.form.disclaimer")}
                       </p>
                     </div>
                   </motion.div>
@@ -344,29 +318,33 @@ export default function BookDemoPage() {
         <section className="py-12 md:py-20 px-4 sm:px-6 border-b border-bg-border">
           <div className="max-w-7xl mx-auto flex flex-col gap-10 md:gap-12">
             <div className="flex flex-col gap-3">
-              <BracketLabel variant="default">What happens next</BracketLabel>
+              <BracketLabel variant="default">{t("bookDemo.process.badge")}</BracketLabel>
               <h2 className="font-display text-[clamp(1.6rem,3vw,2.4rem)] font-black tracking-tight text-text-primary">
-                From Call to Live in Weeks
+                {t("bookDemo.process.headline")}
               </h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-bg-border">
-              {PROCESS_STEPS.map(({ number, label, desc, time }) => (
+              {[0, 1, 2, 3].map((i) => (
                 <div
-                  key={number}
+                  key={i}
                   className="bg-bg-base p-8 flex flex-col gap-5 group hover:bg-bg-card transition-colors duration-200"
                 >
                   <div className="flex items-start justify-between">
                     <span className="font-mono text-3xl font-black text-bg-border group-hover:text-cyan-primary/20 transition-colors duration-300 select-none tabular-nums">
-                      {number}
+                      {t(`bookDemo.process.steps.${i}.step`)}
                     </span>
                     <span className="font-mono text-[9px] tracking-widest text-text-muted uppercase border border-bg-border px-2 py-0.5 shrink-0">
-                      {time}
+                      {PROCESS_TIMES[i]}
                     </span>
                   </div>
                   <div className="flex flex-col gap-2">
-                    <h3 className="font-display text-base font-bold text-text-primary">{label}</h3>
-                    <p className="font-body text-xs text-text-secondary leading-relaxed">{desc}</p>
+                    <h3 className="font-display text-base font-bold text-text-primary">
+                      {t(`bookDemo.process.steps.${i}.label`)}
+                    </h3>
+                    <p className="font-body text-xs text-text-secondary leading-relaxed">
+                      {t(`bookDemo.process.steps.${i}.desc`)}
+                    </p>
                   </div>
                 </div>
               ))}

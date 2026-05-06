@@ -1,59 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { ratelimit } from "@/lib/rate-limit";
 
-// ─── Layer 2: In-memory rate limiter ────────────────────────────────────────
-// Resets between serverless cold-starts; upgrade to Upstash/Redis for
-// multi-instance production use.
-interface RateRecord {
-  count: number;
-  resetAt: number;
-  // Layer 30 — Track failed auth attempts for brute-force lockout
-  failures?: number;
-  lockedUntil?: number;
-}
-const _rateLimitStore = new Map<string, RateRecord>();
-
-function isRateLimited(
-  key: string,
-  limit: number,
-  windowMs: number,
-): boolean {
-  const now = Date.now();
-  const record = _rateLimitStore.get(key);
-
-  if (!record || now > record.resetAt) {
-    _rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
-    return false;
-  }
-  if (record.count >= limit) return true;
-  record.count += 1;
-  return false;
-}
-
-// Layer 30 — Brute-force lockout for auth endpoints
-// After 5 failures within 15 minutes → lock for 15 minutes
-function isLockedOut(ip: string): boolean {
-  const key = `lockout:${ip}`;
-  const record = _rateLimitStore.get(key);
-  if (!record) return false;
-  const now = Date.now();
-  if (record.lockedUntil && now < record.lockedUntil) return true;
-  if (record.lockedUntil && now >= record.lockedUntil) {
-    _rateLimitStore.delete(key);
-  }
-  return false;
-}
-
-// Periodically prune expired entries to avoid memory growth
-if (typeof setInterval !== "undefined") {
-  setInterval(() => {
-    const now = Date.now();
-    for (const [k, v] of Array.from(_rateLimitStore)) {
-      const expired = now > (v.resetAt ?? 0) && now > (v.lockedUntil ?? 0);
-      if (expired) _rateLimitStore.delete(k);
-    }
-  }, 60_000);
-}
+// Layer 2 — Distributed rate limiting via Upstash Redis (sliding window).
+// Falls back to per-instance memory if UPSTASH_REDIS_REST_URL is unset
+// (local dev). See lib/rate-limit.ts.
 
 // ── Role lookup (service role bypasses RLS) ──────────────────────────────────
 // In-memory cache: avoids DB query on every middleware invocation.
@@ -140,26 +91,60 @@ async function _middleware(request: NextRequest) {
     return new NextResponse(null, { status: 404 });
   }
 
-  // Layer 30 — Brute-force lockout check
-  if (isLockedOut(ip)) {
-    return new NextResponse("Too many requests", {
-      status: 429,
-      headers: { "Retry-After": "900", "Content-Type": "text/plain" },
-    });
-  }
-
-  // Layer 2 — Rate-limit auth actions (10 req/min per IP per path)
+  // Layer 2 — Rate-limit auth paths (10 req/min per IP per path) via Upstash.
+  // The previous in-memory limiter and unused brute-force lockout machinery
+  // were per-instance only and bypassed across Vercel cold-starts.
   const isAuthPath =
     pathname === "/auth/signin" ||
     pathname === "/auth/signup" ||
     pathname === "/auth/reset-password" ||
     pathname.startsWith("/api/auth");
 
-  if (isAuthPath && isRateLimited(`${ip}:${pathname}`, 10, 60_000)) {
-    return new NextResponse("Too many requests", {
-      status: 429,
-      headers: { "Retry-After": "60", "Content-Type": "text/plain" },
-    });
+  if (isAuthPath) {
+    const ok = await ratelimit("auth", `${ip}:${pathname}`, { limit: 10, windowSec: 60 });
+    if (!ok) {
+      return new NextResponse("Too many requests", {
+        status: 429,
+        headers: { "Retry-After": "60", "Content-Type": "text/plain" },
+      });
+    }
+  }
+
+  // Layer 33 — CSRF enforcement for /api/* mutations
+  // Double-submit cookie: the client interceptor (lib/security/csrf-client.ts)
+  // attaches x-csrf-token; verifyCsrfToken() compares it to the cookie set by
+  // /api/csrf. Allowlist:
+  //   - GET/HEAD/OPTIONS                  (read-only, no CSRF risk)
+  //   - /api/csrf                         (issuance endpoint)
+  //   - /api/auth/*                       (Supabase auth callbacks/proxies)
+  //   - any path containing "/webhook"    (signature-verified by handler)
+  //   - requests with x-internal-token    (server-to-server back-channel)
+  if (pathname.startsWith("/api/")) {
+    const method = request.method.toUpperCase();
+    const isMutation = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+    const csrfExempt =
+      pathname === "/api/csrf" ||
+      pathname.startsWith("/api/auth/") ||
+      pathname.includes("/webhook") ||
+      !!request.headers.get("x-internal-token");
+    if (isMutation && !csrfExempt) {
+      const header = request.headers.get("x-csrf-token");
+      const cookie = request.cookies.get("csrf_token")?.value;
+      if (!header || !cookie) {
+        return NextResponse.json({ error: "CSRF token missing" }, { status: 403 });
+      }
+      if (header.length !== cookie.length) {
+        return NextResponse.json({ error: "CSRF token invalid" }, { status: 403 });
+      }
+      // Constant-time compare without depending on Node crypto in edge runtime
+      let mismatch = 0;
+      for (let i = 0; i < header.length; i++) {
+        mismatch |= header.charCodeAt(i) ^ cookie.charCodeAt(i);
+      }
+      if (mismatch !== 0) {
+        return NextResponse.json({ error: "CSRF token invalid" }, { status: 403 });
+      }
+    }
   }
 
   let supabaseResponse = NextResponse.next({ request });

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { TextReveal } from "@/components/animations/TextReveal";
+import { useT } from "@/lib/i18n";
 
 const ADVANCE_MS = 7000;
 
@@ -21,11 +22,12 @@ function Appear({ children, delay = 0, className = "", style }: { children: Reac
   );
 }
 
-type DemoT = { step: number };
+type TFn = (key: string) => string;
+type DemoT = { step: number; t: TFn };
 
-function CRMDemo({ step }: DemoT) {
+function CRMDemo({ step, t }: DemoT) {
   const accent = "#00d4d0";
-  const email = "Hi Sarah, just circling back on the Q2 proposal — happy to jump on a quick call this week to walk through the details.";
+  const email  = t("productCategories.demos.crm.emailText");
   const [emailLen, setEmailLen] = useState(0);
 
   useEffect(() => {
@@ -37,7 +39,7 @@ function CRMDemo({ step }: DemoT) {
       if (i >= email.length) clearInterval(id);
     }, 22);
     return () => clearInterval(id);
-  }, [step]);
+  }, [step, email]);
 
   return (
     <div className="flex flex-col gap-3 h-full">
@@ -51,7 +53,7 @@ function CRMDemo({ step }: DemoT) {
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-sm font-semibold text-text-primary">Sarah Kim</div>
-            <div className="text-xs text-text-muted">Acme Corp · VP of Engineering</div>
+            <div className="text-xs text-text-muted">Acme Corp · {t("productCategories.demos.crm.role")}</div>
           </div>
           <span
             className="text-[10px] px-2 py-0.5 font-mono tracking-wide shrink-0"
@@ -64,9 +66,9 @@ function CRMDemo({ step }: DemoT) {
       {step >= 1 && (
         <Appear delay={0.1} className="grid grid-cols-3 gap-2">
           {[
-            { label: "Deal Value", value: "$24,000" },
-            { label: "Win Prob.", value: "68%" },
-            { label: "Last Touch", value: "5d ago" },
+            { label: t("productCategories.demos.crm.dealValue"), value: "$24,000" },
+            { label: t("productCategories.demos.crm.winProb"),   value: "68%"     },
+            { label: t("productCategories.demos.crm.lastTouch"), value: "5d ago"  },
           ].map(({ label, value }) => (
             <div key={label} className="bg-bg-surface border border-bg-border p-2 flex flex-col gap-0.5">
               <div className="text-[10px] text-text-muted">{label}</div>
@@ -77,10 +79,10 @@ function CRMDemo({ step }: DemoT) {
       )}
       {step >= 2 && (
         <Appear delay={0} className="flex flex-col gap-1.5">
-          <div className="text-[10px] text-text-muted uppercase tracking-widest font-mono mb-0.5">Recent Activity</div>
+          <div className="text-[10px] text-text-muted uppercase tracking-widest font-mono mb-0.5">{t("productCategories.demos.crm.recentActivity")}</div>
           {[
-            { dot: "#60a5fa", time: "5d ago", text: "Email opened × 3" },
-            { dot: "#34d399", time: "8d ago", text: "Demo call — 45 min" },
+            { dot: "#60a5fa", time: "5d ago", text: t("productCategories.demos.crm.emailOpened") },
+            { dot: "#34d399", time: "8d ago", text: t("productCategories.demos.crm.demoCall")    },
           ].map(({ dot, time, text }) => (
             <div key={time} className="flex items-center gap-2.5 text-xs">
               <div className="size-1.5 rounded-full shrink-0" style={{ background: dot }} />
@@ -95,7 +97,7 @@ function CRMDemo({ step }: DemoT) {
           <span className="text-base shrink-0 mt-0.5" style={{ color: accent }}>✦</span>
           <div className="flex flex-col gap-1.5 min-w-0">
             <div className="text-[10px] font-semibold uppercase tracking-widest font-mono" style={{ color: accent }}>
-              AI Draft · Best send: Tue 9 AM
+              {t("productCategories.demos.crm.aiDraft")}
             </div>
             <div className="text-xs text-text-secondary leading-relaxed">
               {email.slice(0, emailLen)}
@@ -110,7 +112,7 @@ function CRMDemo({ step }: DemoT) {
   );
 }
 
-function AgentsDemo({ step }: DemoT) {
+function AgentsDemo({ step, t }: DemoT) {
   const accent = "#a855f7";
   const [bar, setBar] = useState(0);
 
@@ -137,10 +139,10 @@ function AgentsDemo({ step }: DemoT) {
             ⬡
           </div>
           <div className="flex-1">
-            <div className="text-sm font-semibold text-text-primary">Sales Assistant Agent</div>
+            <div className="text-sm font-semibold text-text-primary">{t("productCategories.demos.agents.agentName")}</div>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className="size-1.5 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-xs text-green-400">Active · 3 tasks queued</span>
+              <span className="text-xs text-green-400">{t("productCategories.demos.agents.active")} · 3 {t("productCategories.demos.agents.tasksQueued")}</span>
             </div>
           </div>
         </Appear>
@@ -148,18 +150,18 @@ function AgentsDemo({ step }: DemoT) {
       {step >= 1 && (
         <Appear delay={0.15} className="border border-bg-border bg-bg-surface p-3 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-text-primary">Qualifying lead — Globex Inc</span>
+            <span className="text-xs font-medium text-text-primary">{t("productCategories.demos.agents.taskTitle")}</span>
             <span
               className="text-[10px] px-1.5 py-0.5 font-mono"
               style={{ color: accent, background: `${accent}15`, border: `1px solid ${accent}30` }}
             >
-              RUNNING
+              {t("productCategories.demos.agents.running")}
             </span>
           </div>
           {step >= 2 && (
             <div className="flex flex-col gap-1">
               <div className="flex justify-between text-[10px] text-text-muted">
-                <span>Researching company profile</span>
+                <span>{t("productCategories.demos.agents.researching")}</span>
                 <span style={{ color: accent }}>{bar}%</span>
               </div>
               <div className="h-1 bg-bg-border overflow-hidden">
@@ -175,12 +177,12 @@ function AgentsDemo({ step }: DemoT) {
       )}
       {step >= 3 && (
         <Appear className="flex flex-col gap-1.5 flex-1">
-          <div className="text-[10px] text-text-muted uppercase tracking-widest font-mono mb-0.5">Findings</div>
+          <div className="text-[10px] text-text-muted uppercase tracking-widest font-mono mb-0.5">{t("productCategories.demos.agents.findings")}</div>
           {[
-            { label: "Budget",          value: "$80K — confirmed" },
-            { label: "Timeline",        value: "Q3 2024" },
-            { label: "Decision maker",  value: "CEO — James T." },
-            { label: "Intent score",    value: "91 / 100" },
+            { label: t("productCategories.demos.agents.budget"),        value: "$80K — confirmed" },
+            { label: t("productCategories.demos.agents.timeline"),      value: "Q3 2024"          },
+            { label: t("productCategories.demos.agents.decisionMaker"), value: "CEO — James T."   },
+            { label: t("productCategories.demos.agents.intentScore"),   value: "91 / 100"         },
           ].map(({ label, value }) => (
             <div key={label} className="flex items-center gap-2 text-xs">
               <span className="text-green-400 shrink-0">✓</span>
@@ -194,14 +196,14 @@ function AgentsDemo({ step }: DemoT) {
   );
 }
 
-function AutomationsDemo({ step }: DemoT) {
+function AutomationsDemo({ step, t }: DemoT) {
   const accent = "#34d399";
   const FLOW = [
-    { label: "New order received",      icon: "⚡", activeAt: 1, doneAt: 1 },
-    { label: "Generate invoice",         icon: "📄", activeAt: 1, doneAt: 2 },
-    { label: "Notify warehouse",         icon: "📦", activeAt: 2, doneAt: 3 },
-    { label: "Send confirmation email",  icon: "✉",  activeAt: 3, doneAt: 3 },
-    { label: "Update CRM record",        icon: "🗂",  activeAt: 3, doneAt: 3 },
+    { label: t("productCategories.demos.automations.items.0"), icon: "⚡", activeAt: 1, doneAt: 1 },
+    { label: t("productCategories.demos.automations.items.1"), icon: "📄", activeAt: 1, doneAt: 2 },
+    { label: t("productCategories.demos.automations.items.2"), icon: "📦", activeAt: 2, doneAt: 3 },
+    { label: t("productCategories.demos.automations.items.3"), icon: "✉",  activeAt: 3, doneAt: 3 },
+    { label: t("productCategories.demos.automations.items.4"), icon: "🗂",  activeAt: 3, doneAt: 3 },
   ];
 
   return (
@@ -211,20 +213,20 @@ function AutomationsDemo({ step }: DemoT) {
           <span style={{ color: accent }} className="text-base">⚡</span>
           <div className="flex-1">
             <div className="text-xs font-semibold text-text-primary">Order #ORD-4492 · $1,240</div>
-            <div className="text-[10px] text-text-muted mt-0.5">TechStart LLC · 3 items</div>
+            <div className="text-[10px] text-text-muted mt-0.5">TechStart LLC · 3 {t("productCategories.demos.automations.items3")}</div>
           </div>
           <span
             className="text-[10px] font-mono px-1.5 py-0.5"
             style={{ color: accent, background: `${accent}15`, border: `1px solid ${accent}30` }}
           >
-            TRIGGERED
+            {t("productCategories.demos.automations.triggered")}
           </span>
         </Appear>
       )}
       {step >= 1 && (
         <Appear delay={0.1} className="flex flex-col gap-1 flex-1">
           {FLOW.slice(1).map(({ label, activeAt, doneAt }) => {
-            const done = step >= doneAt;
+            const done   = step >= doneAt;
             const active = step >= activeAt && !done;
             return (
               <div key={label} className="flex items-center gap-2.5">
@@ -259,15 +261,15 @@ function AutomationsDemo({ step }: DemoT) {
           className="border p-2.5 flex items-center justify-between"
           style={{ borderColor: `${accent}40`, background: `${accent}08` }}
         >
-          <span className="text-xs" style={{ color: accent }}>All 5 steps completed</span>
-          <span className="text-[10px] text-text-muted font-mono">1.2 s elapsed</span>
+          <span className="text-xs" style={{ color: accent }}>{t("productCategories.demos.automations.allCompleted")}</span>
+          <span className="text-[10px] text-text-muted font-mono">1.2 s {t("productCategories.demos.automations.elapsed")}</span>
         </Appear>
       )}
     </div>
   );
 }
 
-function VisionDemo({ step }: DemoT) {
+function VisionDemo({ step, t }: DemoT) {
   const accent = "#60a5fa";
 
   return (
@@ -275,10 +277,10 @@ function VisionDemo({ step }: DemoT) {
       {step >= 1 && (
         <Appear className="flex flex-col gap-2">
           <div className="flex items-center justify-between text-[10px] text-text-muted font-mono">
-            <span>Line B-7 · Camera Feed</span>
+            <span>{t("productCategories.demos.vision.lineCamera")}</span>
             <span className="flex items-center gap-1">
               <span className="size-1.5 rounded-full bg-green-400 animate-pulse" />
-              LIVE
+              {t("productCategories.demos.vision.live")}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -326,7 +328,7 @@ function VisionDemo({ step }: DemoT) {
         <Appear>
           <div className="text-xs flex items-center gap-2" style={{ color: accent }}>
             <span className="animate-spin text-base">◌</span>
-            Running defect detection model…
+            {t("productCategories.demos.vision.running")}
           </div>
         </Appear>
       )}
@@ -337,15 +339,15 @@ function VisionDemo({ step }: DemoT) {
         >
           <div className="flex items-center gap-2">
             <span className="text-yellow-400 text-sm">⚠</span>
-            <span className="text-sm font-semibold text-yellow-400">Defect detected · Frame 2</span>
-            <span className="ml-auto text-[10px] text-text-muted font-mono">Confidence 98%</span>
+            <span className="text-sm font-semibold text-yellow-400">{t("productCategories.demos.vision.defectDetected")}</span>
+            <span className="ml-auto text-[10px] text-text-muted font-mono">{t("productCategories.demos.vision.confidence")} 98%</span>
           </div>
           <div className="text-xs text-text-muted">
-            Type <span className="text-text-secondary">surface scratch</span> · Zone <span className="text-text-secondary">top-left</span>
+            {t("productCategories.demos.vision.type")} <span className="text-text-secondary">{t("productCategories.demos.vision.scratchType")}</span> · {t("productCategories.demos.vision.zone")} <span className="text-text-secondary">{t("productCategories.demos.vision.topLeft")}</span>
           </div>
           <div className="flex gap-3 text-xs text-text-muted mt-0.5">
-            <span>Line paused <span className="text-green-400">auto ✓</span></span>
-            <span>QC alert <span className="text-green-400">sent ✓</span></span>
+            <span>{t("productCategories.demos.vision.linePaused")} <span className="text-green-400">{t("productCategories.demos.vision.auto")}</span></span>
+            <span>{t("productCategories.demos.vision.qcAlert")} <span className="text-green-400">{t("productCategories.demos.vision.sent")}</span></span>
           </div>
         </Appear>
       )}
@@ -353,13 +355,13 @@ function VisionDemo({ step }: DemoT) {
   );
 }
 
-function ERPDemo({ step }: DemoT) {
+function ERPDemo({ step, t }: DemoT) {
   const accent = "#fb923c";
   const chain = [
-    { label: "IT Dept",  doneAt: 1 },
-    { label: "CFO",      doneAt: 3 },
-    { label: "Finance",  doneAt: 4 },
-    { label: "Vendor",   doneAt: 4 },
+    { label: t("productCategories.demos.erp.department"), doneAt: 1 },
+    { label: "CFO",                                        doneAt: 3 },
+    { label: t("productCategories.demos.erp.department"), doneAt: 4 },
+    { label: "Vendor",                                     doneAt: 4 },
   ];
 
   return (
@@ -373,26 +375,26 @@ function ERPDemo({ step }: DemoT) {
             ◐
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-semibold text-text-primary">Server Rack × 4</div>
-            <div className="text-xs text-text-muted mt-0.5">IT Dept · Budget $18,400</div>
+            <div className="text-sm font-semibold text-text-primary">{t("productCategories.demos.erp.requestTitle")}</div>
+            <div className="text-xs text-text-muted mt-0.5">{t("productCategories.demos.erp.department")} · {t("productCategories.demos.erp.budget")} $18,400</div>
           </div>
           <span
             className="text-[10px] font-mono px-1.5 py-0.5 shrink-0"
             style={{ color: accent, background: `${accent}15`, border: `1px solid ${accent}30` }}
           >
-            PENDING
+            {t("productCategories.demos.erp.pending")}
           </span>
         </Appear>
       )}
       {step >= 2 && (
         <Appear delay={0} className="flex flex-col gap-2">
-          <div className="text-[10px] text-text-muted uppercase tracking-widest font-mono">Approval Chain</div>
+          <div className="text-[10px] text-text-muted uppercase tracking-widest font-mono">{t("productCategories.demos.erp.approvalChain")}</div>
           <div className="flex items-center gap-1.5">
             {chain.map(({ label, doneAt }, i) => {
-              const done = step >= doneAt;
+              const done   = step >= doneAt;
               const active = step === doneAt - 1;
               return (
-                <div key={label} className="flex items-center gap-1.5 flex-1">
+                <div key={i} className="flex items-center gap-1.5 flex-1">
                   <div className="flex flex-col items-center gap-1 flex-1">
                     <div
                       className="size-7 flex items-center justify-center text-[10px] w-full"
@@ -423,12 +425,12 @@ function ERPDemo({ step }: DemoT) {
           className="border p-3 flex flex-col gap-2 flex-1"
           style={{ borderColor: `${accent}40`, background: `${accent}08` }}
         >
-          <div className="text-sm font-semibold" style={{ color: accent }}>PO-2024-0891 Issued</div>
+          <div className="text-sm font-semibold" style={{ color: accent }}>{t("productCategories.demos.erp.poIssued")}</div>
           <div className="grid grid-cols-2 gap-y-1 text-xs text-text-muted">
-            <span>Dell B2B notified <span className="text-green-400">✓</span></span>
-            <span>Invoice drafted <span className="text-green-400">✓</span></span>
-            <span>Stock pre-allocated <span className="text-green-400">✓</span></span>
-            <span>ETA <span className="text-text-secondary">7 business days</span></span>
+            <span>{t("productCategories.demos.erp.vendorNotified")} <span className="text-green-400">✓</span></span>
+            <span>{t("productCategories.demos.erp.invoiceDrafted")} <span className="text-green-400">✓</span></span>
+            <span>{t("productCategories.demos.erp.stockPreAllocated")} <span className="text-green-400">✓</span></span>
+            <span>{t("productCategories.demos.erp.eta")} <span className="text-text-secondary">7 {t("productCategories.demos.erp.businessDays")}</span></span>
           </div>
         </Appear>
       )}
@@ -436,10 +438,10 @@ function ERPDemo({ step }: DemoT) {
   );
 }
 
-function AnalyticsDemo({ step }: DemoT) {
-  const accent = "#f472b6";
-  const months = ["Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr"];
-  const values = [68, 74, 82, 76, 80, 46, 61];
+function AnalyticsDemo({ step, t }: DemoT) {
+  const accent  = "#f472b6";
+  const months  = ["Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr"];
+  const values  = [68, 74, 82, 76, 80, 46, 61];
   const [bars, setBars] = useState(values.map(() => 0));
 
   useEffect(() => {
@@ -455,21 +457,21 @@ function AnalyticsDemo({ step }: DemoT) {
       {step >= 1 && (
         <Appear className="grid grid-cols-3 gap-2">
           {[
-            { label: "Revenue",  value: "$84.2K", delta: "−18%" },
-            { label: "Orders",   value: "1,240",  delta: "−22%" },
-            { label: "Visitors", value: "18.4K",  delta: "−41%" },
+            { label: t("productCategories.demos.analytics.revenue"),  value: "$84.2K", delta: "−18%" },
+            { label: t("productCategories.demos.analytics.orders"),   value: "1,240",  delta: "−22%" },
+            { label: t("productCategories.demos.analytics.visitors"), value: "18.4K",  delta: "−41%" },
           ].map(({ label, value, delta }) => (
             <div key={label} className="bg-bg-surface border border-bg-border p-2">
               <div className="text-[10px] text-text-muted">{label}</div>
               <div className="text-sm font-bold text-text-primary mt-0.5">{value}</div>
-              <div className="text-[10px] mt-0.5 text-red-400">{delta} vs last mo.</div>
+              <div className="text-[10px] mt-0.5 text-red-400">{delta} {t("productCategories.demos.analytics.vsLastMonth")}</div>
             </div>
           ))}
         </Appear>
       )}
       {step >= 2 && (
         <Appear className="flex flex-col gap-1.5">
-          <div className="text-[10px] text-text-muted font-mono">Revenue by month ($K)</div>
+          <div className="text-[10px] text-text-muted font-mono">{t("productCategories.demos.analytics.revenueByMonth")}</div>
           <div className="flex items-end gap-1.5 h-16">
             {bars.map((h, i) => (
               <div key={i} className="flex-1 flex flex-col items-center gap-1">
@@ -495,13 +497,13 @@ function AnalyticsDemo({ step }: DemoT) {
           <span className="text-base shrink-0" style={{ color: accent }}>✦</span>
           <div className="flex flex-col gap-1.5">
             <div className="text-[10px] font-semibold uppercase tracking-widest font-mono" style={{ color: accent }}>
-              Root Cause Found
+              {t("productCategories.demos.analytics.rootCauseFound")}
             </div>
             <div className="text-xs text-text-secondary leading-relaxed">
-              Google Shopping spend dropped −62% Mar 3–10, causing −41% fewer new visitors.
+              {t("productCategories.demos.analytics.insight")}
             </div>
             <div className="text-[10px] mt-0.5" style={{ color: `${accent}cc` }}>
-              Fix: restore budget + A/B test creatives
+              {t("productCategories.demos.analytics.fix")}
             </div>
           </div>
         </Appear>
@@ -510,23 +512,27 @@ function AnalyticsDemo({ step }: DemoT) {
   );
 }
 
-const CATEGORY_DEFS = [
-  { slug: "crm",         label: "CRM Systems",     desc: "Intelligent customer relationship management that remembers everything.", icon: "◈", count: 6, accent: "#00d4d0" },
-  { slug: "agents",      label: "AI Agents",        desc: "Autonomous agents that handle your business processes 24/7.",             icon: "◉", count: 6, accent: "#a855f7" },
-  { slug: "automations", label: "Automations",      desc: "End-to-end workflow automation across all your tools.",                   icon: "◎", count: 6, accent: "#34d399" },
-  { slug: "vision",      label: "Computer Vision",  desc: "Eyes for your business — detection, recognition, analysis.",             icon: "◑", count: 6, accent: "#60a5fa" },
-  { slug: "erp",         label: "ERP & Operations", desc: "Streamline inventory, HR, procurement and operations.",                  icon: "◐", count: 5, accent: "#fb923c" },
-  { slug: "analytics",   label: "Data & Analytics", desc: "Turn raw data into competitive advantages.",                             icon: "◌", count: 5, accent: "#f472b6" },
-] as const;
+const CATEGORY_KEYS = ["crm", "agents", "automations", "vision", "erp", "analytics"] as const;
+type CategoryKey = typeof CATEGORY_KEYS[number];
+
+const CATEGORY_META: Record<CategoryKey, { icon: string; count: number; accent: string; catKey: string }> = {
+  crm:         { icon: "◈", count: 6, accent: "#00d4d0", catKey: "crm"             },
+  agents:      { icon: "◉", count: 6, accent: "#a855f7", catKey: "ai_agents"       },
+  automations: { icon: "◎", count: 6, accent: "#34d399", catKey: "automations"     },
+  vision:      { icon: "◑", count: 6, accent: "#60a5fa", catKey: "computer_vision" },
+  erp:         { icon: "◐", count: 5, accent: "#fb923c", catKey: "erp"             },
+  analytics:   { icon: "◌", count: 5, accent: "#f472b6", catKey: "analytics"       },
+};
 
 const DEMOS: React.ComponentType<DemoT>[] = [CRMDemo, AgentsDemo, AutomationsDemo, VisionDemo, ERPDemo, AnalyticsDemo];
 
 export function ProductCategoriesSection() {
+  const t = useT();
   const [activeIdx, setActiveIdx] = useState(0);
-  const [step, setStep] = useState(0);
-  const [progress, setProgress] = useState(0);
-  const sectionRef = useRef<HTMLDivElement>(null);
-  const isInView = useInView(sectionRef, { amount: 0.3 });
+  const [step, setStep]           = useState(0);
+  const [progress, setProgress]   = useState(0);
+  const sectionRef                = useRef<HTMLDivElement>(null);
+  const isInView                  = useInView(sectionRef, { amount: 0.3 });
 
   const goTo = useCallback((idx: number) => {
     setActiveIdx(idx);
@@ -550,21 +556,24 @@ export function ProductCategoriesSection() {
     const id = setInterval(() => {
       const pct = Math.min(((Date.now() - start) / ADVANCE_MS) * 100, 100);
       setProgress(pct);
-      if (pct >= 100) setActiveIdx((i) => (i + 1) % CATEGORY_DEFS.length);
+      if (pct >= 100) setActiveIdx((i) => (i + 1) % CATEGORY_KEYS.length);
     }, 50);
     return () => clearInterval(id);
   }, [activeIdx, isInView]);
 
   const DemoComponent = DEMOS[activeIdx];
-  const category = CATEGORY_DEFS[activeIdx];
+  const key            = CATEGORY_KEYS[activeIdx];
+  const meta           = CATEGORY_META[key];
+  const label          = t(`category.items.${meta.catKey}.label`);
+  const desc           = t(`category.items.${meta.catKey}.desc`);
 
   return (
     <section ref={sectionRef} className="py-16 md:py-24 lg:py-32 px-4 sm:px-6">
       <div className="max-w-6xl mx-auto flex flex-col gap-16">
         <div className="flex flex-col items-center gap-4 text-center">
-          <BracketLabel variant="default">Solutions</BracketLabel>
+          <BracketLabel variant="default">{t("productCategories.badge")}</BracketLabel>
           <TextReveal
-            text="Built for Your Sector"
+            text={t("productCategories.headline")}
             as="h2"
             trigger="scroll"
             className="font-display text-[clamp(1.8rem,4vw,3.5rem)] font-black tracking-tight text-text-primary"
@@ -574,43 +583,48 @@ export function ProductCategoriesSection() {
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.5fr] gap-0 border border-bg-border">
           {/* Category list */}
           <div className="flex lg:flex-col overflow-x-auto lg:overflow-x-visible divide-x lg:divide-x-0 lg:divide-y divide-bg-border border-b lg:border-b-0 lg:border-r border-bg-border">
-            {CATEGORY_DEFS.map(({ slug, label, icon, count, accent, desc }, i) => (
-              <button
-                key={slug}
-                onClick={() => goTo(i)}
-                className="group relative flex items-start gap-4 px-5 py-4 text-left transition-colors duration-200 hover:bg-bg-surface shrink-0 lg:shrink"
-                style={activeIdx === i ? { background: `${accent}08` } : undefined}
-              >
-                <div
-                  className="absolute left-0 inset-y-0 w-0.5 transition-opacity duration-200 hidden lg:block"
-                  style={{ background: accent, opacity: activeIdx === i ? 1 : 0 }}
-                />
-                <span
-                  className="text-xl mt-0.5 shrink-0 transition-colors duration-200"
-                  style={{ color: activeIdx === i ? accent : "#475569" }}
+            {CATEGORY_KEYS.map((k, i) => {
+              const m      = CATEGORY_META[k];
+              const lbl    = t(`category.items.${m.catKey}.label`);
+              const d      = t(`category.items.${m.catKey}.desc`);
+              return (
+                <button
+                  key={k}
+                  onClick={() => goTo(i)}
+                  className="group relative flex items-start gap-4 px-5 py-4 text-left transition-colors duration-200 hover:bg-bg-surface shrink-0 lg:shrink"
+                  style={activeIdx === i ? { background: `${m.accent}08` } : undefined}
                 >
-                  {icon}
-                </span>
-                <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="text-xs font-semibold tracking-wide transition-colors duration-200"
-                      style={{ color: activeIdx === i ? accent : "#94a3b8" }}
-                    >
-                      {label}
-                    </span>
-                    <span className="text-[10px] text-text-muted font-mono whitespace-nowrap">{count} solutions</span>
+                  <div
+                    className="absolute left-0 inset-y-0 w-0.5 transition-opacity duration-200 hidden lg:block"
+                    style={{ background: m.accent, opacity: activeIdx === i ? 1 : 0 }}
+                  />
+                  <span
+                    className="text-xl mt-0.5 shrink-0 transition-colors duration-200"
+                    style={{ color: activeIdx === i ? m.accent : "#475569" }}
+                  >
+                    {m.icon}
+                  </span>
+                  <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="text-xs font-semibold tracking-wide transition-colors duration-200"
+                        style={{ color: activeIdx === i ? m.accent : "#94a3b8" }}
+                      >
+                        {lbl}
+                      </span>
+                      <span className="text-[10px] text-text-muted font-mono whitespace-nowrap">{m.count} {t("productCategories.solutions")}</span>
+                    </div>
+                    <p className="text-[11px] text-text-muted leading-relaxed hidden lg:block">{d}</p>
                   </div>
-                  <p className="text-[11px] text-text-muted leading-relaxed hidden lg:block">{desc}</p>
-                </div>
-                <span
-                  className="text-xs shrink-0 mt-0.5 transition-colors duration-200"
-                  style={{ color: activeIdx === i ? accent : "#334155" }}
-                >
-                  →
-                </span>
-              </button>
-            ))}
+                  <span
+                    className="text-xs shrink-0 mt-0.5 transition-colors duration-200"
+                    style={{ color: activeIdx === i ? m.accent : "#334155" }}
+                  >
+                    →
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Demo panel */}
@@ -622,15 +636,15 @@ export function ProductCategoriesSection() {
               <div className="flex-1 flex justify-center">
                 <AnimatePresence mode="wait">
                   <motion.div
-                    key={category.slug}
+                    key={key}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.2 }}
                     className="flex items-center gap-2"
                   >
-                    <span className="text-sm" style={{ color: category.accent }}>{category.icon}</span>
-                    <span className="text-xs text-text-muted font-mono tracking-widest">INAI — {category.label}</span>
+                    <span className="text-sm" style={{ color: meta.accent }}>{meta.icon}</span>
+                    <span className="text-xs text-text-muted font-mono tracking-widest">INAI — {label}</span>
                   </motion.div>
                 </AnimatePresence>
               </div>
@@ -640,14 +654,14 @@ export function ProductCategoriesSection() {
             <div className="p-6 flex-1 min-h-[300px]">
               <AnimatePresence mode="wait">
                 <motion.div
-                  key={category.slug}
+                  key={key}
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -12 }}
                   transition={{ duration: 0.3 }}
                   className="h-full"
                 >
-                  <DemoComponent step={step} />
+                  <DemoComponent step={step} t={t} />
                 </motion.div>
               </AnimatePresence>
             </div>
@@ -655,7 +669,7 @@ export function ProductCategoriesSection() {
             <div className="h-px bg-bg-border">
               <div
                 className="h-full transition-none"
-                style={{ width: `${progress}%`, background: category.accent, opacity: 0.6 }}
+                style={{ width: `${progress}%`, background: meta.accent, opacity: 0.6 }}
               />
             </div>
           </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BracketLabel } from "@/components/ui/BracketLabel";
+import { useT } from "@/lib/i18n";
 
 interface DiscoverSession {
   id: string;
@@ -24,6 +25,7 @@ function timeAgo(iso: string) {
 }
 
 export default function InsightsPage() {
+  const t = useT();
   const [sessions, setSessions] = useState<DiscoverSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,12 +41,12 @@ export default function InsightsPage() {
   return (
     <div className="p-4 md:p-8 max-w-5xl">
       <div className="pt-4 pb-8">
-        <BracketLabel variant="default">Admin</BracketLabel>
+        <BracketLabel variant="default">{t("admin.insights.badge")}</BracketLabel>
         <h1 className="font-display text-3xl font-black text-text-primary tracking-tight mt-2">
-          Discover Insights
+          {t("admin.insights.heading")}
         </h1>
         <p className="font-mono text-[10px] text-text-muted tracking-widest mt-1">
-          Client quiz sessions · AI recommendations
+          {t("admin.insights.subtitle")}
         </p>
       </div>
 
@@ -62,9 +64,9 @@ export default function InsightsPage() {
         </div>
       ) : sessions.length === 0 ? (
         <div className="border border-dashed border-bg-border py-16 text-center">
-          <div className="font-mono text-xs text-text-muted">No discover sessions yet</div>
+          <div className="font-mono text-xs text-text-muted">{t("admin.insights.noSessions")}</div>
           <div className="font-mono text-[10px] text-text-muted opacity-60 mt-1">
-            Sessions appear here after clients complete the /discover quiz
+            {t("admin.insights.noSessionsHint")}
           </div>
         </div>
       ) : (
@@ -81,14 +83,14 @@ export default function InsightsPage() {
                   <span className={`font-mono text-xs text-text-muted shrink-0 transition-transform duration-150 ${isOpen ? "rotate-90" : ""}`}>▶</span>
                   <div className="flex-1 min-w-0">
                     <span className="font-body text-sm text-text-primary font-medium">
-                      {s.client?.full_name ?? "Anonymous"}
+                      {s.client?.full_name ?? t("admin.insights.anonymous")}
                     </span>
                     {s.client?.company_name && (
                       <span className="font-mono text-[10px] text-text-muted ml-2">{s.client.company_name}</span>
                     )}
                   </div>
                   <span className="font-mono text-[9px] border px-1.5 py-0.5 text-cyan-primary border-cyan-primary/30 shrink-0">
-                    {recs.length} rec{recs.length !== 1 ? "s" : ""}
+                    {recs.length} {recs.length !== 1 ? t("admin.insights.recs") : t("admin.insights.rec")}
                   </span>
                   <span className="font-mono text-[10px] text-text-muted shrink-0">{timeAgo(s.created_at)}</span>
                 </div>
@@ -97,14 +99,14 @@ export default function InsightsPage() {
                   <div className="border-t border-bg-border/60 px-4 py-4 flex flex-col gap-4">
                     {s.session_summary && (
                       <div>
-                        <span className="font-mono text-[9px] tracking-widest text-text-muted uppercase block mb-1">Summary</span>
+                        <span className="font-mono text-[9px] tracking-widest text-text-muted uppercase block mb-1">{t("admin.insights.summary")}</span>
                         <p className="font-body text-sm text-text-secondary">{s.session_summary}</p>
                       </div>
                     )}
 
                     {Object.keys(s.quiz_answers).length > 0 && (
                       <div>
-                        <span className="font-mono text-[9px] tracking-widest text-text-muted uppercase block mb-2">Quiz Answers</span>
+                        <span className="font-mono text-[9px] tracking-widest text-text-muted uppercase block mb-2">{t("admin.insights.quizAnswers")}</span>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {Object.entries(s.quiz_answers).map(([k, v]) => (
                             <div key={k} className="flex flex-col gap-0.5">
@@ -118,7 +120,7 @@ export default function InsightsPage() {
 
                     {recs.length > 0 && (
                       <div>
-                        <span className="font-mono text-[9px] tracking-widest text-text-muted uppercase block mb-2">Recommendations</span>
+                        <span className="font-mono text-[9px] tracking-widest text-text-muted uppercase block mb-2">{t("admin.insights.recommendations")}</span>
                         <div className="flex flex-col gap-1">
                           {recs.map((r, i) => (
                             <div key={i} className="flex items-center gap-3 px-3 py-2 bg-bg-base border border-bg-border/60">

@@ -1,8 +1,12 @@
+"use client";
+
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { useT } from "@/lib/i18n";
 
 export default function NotFound() {
+  const t = useT();
   return (
     <>
       <Navbar />
@@ -22,13 +26,13 @@ export default function NotFound() {
           {/* Content */}
           <div className="flex flex-col items-center gap-4 -mt-8">
             <span className="font-mono text-[10px] tracking-[0.3em] text-cyan-primary uppercase">
-              [ Page Not Found ]
+              [ {t("notFound.label")} ]
             </span>
             <h1 className="font-display text-2xl font-black tracking-tight text-text-primary">
-              This page doesn&apos;t exist
+              {t("notFound.title")}
             </h1>
             <p className="font-body text-sm text-text-secondary leading-relaxed max-w-sm">
-              The URL you visited isn&apos;t here. It may have moved, been deleted, or never existed.
+              {t("notFound.sub")}
             </p>
           </div>
 
@@ -38,19 +42,19 @@ export default function NotFound() {
               href="/"
               className="px-6 py-3 min-h-[44px] inline-flex items-center bg-cyan-primary text-bg-base font-mono text-xs tracking-widest uppercase hover:opacity-90 transition-opacity"
             >
-              Back to Home
+              {t("notFound.backHome")}
             </Link>
             <Link
               href="/solutions"
               className="px-6 py-3 min-h-[44px] inline-flex items-center border border-bg-border text-text-secondary font-mono text-xs tracking-widest uppercase hover:border-cyan-primary/40 hover:text-text-primary transition-colors"
             >
-              Browse Solutions
+              {t("notFound.browseSolutions")}
             </Link>
           </div>
 
           {/* Bottom accent */}
           <div className="font-mono text-[10px] text-text-muted tracking-widest">
-            INAI · AI Solutions Platform
+            {t("notFound.tagline")}
           </div>
         </div>
       </main>

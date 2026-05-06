@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { BracketLabel } from "@/components/ui/BracketLabel";
+import { useT } from "@/lib/i18n";
 
 // ── Leads types ───────────────────────────────────────────────────────────────
 
@@ -154,6 +155,7 @@ function StarRating({ rating }: { rating: number }) {
 // ── Tab components ────────────────────────────────────────────────────────────
 
 function LeadsTab() {
+  const t = useT();
   const searchParams = useSearchParams();
   const [leads, setLeads]               = useState<Lead[]>([]);
   const [loading, setLoading]           = useState(true);
@@ -221,7 +223,7 @@ function LeadsTab() {
                   : "border-bg-border text-text-muted hover:border-text-muted"
               }`}
             >
-              {s === "all" ? "All" : s}{" "}
+              {s === "all" ? t("admin.leads.status.all") : s}{" "}
               <span className="opacity-60">({counts[s]})</span>
             </button>
           ))}
@@ -232,7 +234,7 @@ function LeadsTab() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name..."
+            placeholder={t("admin.leads.searchPlaceholder")}
             className="w-full bg-bg-card border border-bg-border focus:border-cyan-primary/60 outline-none px-4 py-2 pl-8 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted transition-colors"
           />
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">⌕</span>
@@ -242,7 +244,7 @@ function LeadsTab() {
       {/* Fetch error */}
       {fetchError && (
         <div className="px-4 py-3 border border-red-500/30 bg-red-500/5 font-mono text-xs text-red-400">
-          Failed to load leads: {fetchError}
+          {t("admin.leads.failedToLoad")} {fetchError}
         </div>
       )}
 
@@ -255,14 +257,22 @@ function LeadsTab() {
         </div>
       ) : leads.length === 0 ? (
         <div className="py-16 text-center font-mono text-sm text-text-muted border border-bg-border">
-          No leads found.
+          {t("admin.leads.noLeads")}
         </div>
       ) : (
         <div className="border border-bg-border overflow-x-auto -mx-4 md:mx-0">
           <table className="w-full min-w-[800px]">
             <thead>
               <tr className="border-b border-bg-border bg-bg-card">
-                {["Name", "Company", "Source", "Score", "Status", "Submitted", ""].map((h) => (
+                {[
+                  t("admin.leads.tableHeaders.name"),
+                  t("admin.leads.tableHeaders.company"),
+                  t("admin.leads.tableHeaders.source"),
+                  t("admin.leads.tableHeaders.score"),
+                  t("admin.leads.tableHeaders.status"),
+                  t("admin.leads.tableHeaders.submitted"),
+                  "",
+                ].map((h) => (
                   <th
                     key={h}
                     className="text-left py-2.5 px-4 font-mono text-[9px] tracking-widest text-text-muted uppercase"
@@ -327,19 +337,19 @@ function LeadsTab() {
                         <div className="flex flex-col gap-2">
                           {lead.phone && (
                             <p className="font-mono text-xs text-text-secondary">
-                              <span className="text-text-muted">Phone: </span>{lead.phone}
+                              <span className="text-text-muted">{t("admin.leads.phone")} </span>{lead.phone}
                             </p>
                           )}
                           {lead.message ? (
                             <p className="font-body text-xs text-text-secondary leading-relaxed max-w-2xl">
-                              <span className="font-mono text-text-muted">Message: </span>
+                              <span className="font-mono text-text-muted">{t("admin.leads.message")} </span>
                               {lead.message}
                             </p>
                           ) : (
-                            <p className="font-mono text-xs text-text-muted italic">No message provided.</p>
+                            <p className="font-mono text-xs text-text-muted italic">{t("admin.leads.noMessage")}</p>
                           )}
                           <p className="font-mono text-[10px] text-text-muted">
-                            Follow-ups: {lead.follow_up_count} · Submitted: {new Date(lead.created_at).toLocaleString()}
+                            {t("admin.leads.followUps")} {lead.follow_up_count} · {t("admin.leads.submittedLabel")} {new Date(lead.created_at).toLocaleString()}
                           </p>
                         </div>
                       </td>
@@ -356,6 +366,7 @@ function LeadsTab() {
 }
 
 function ScraperTab() {
+  const t = useT();
   const [query,     setQuery]     = useState("restaurant");
   const [location,  setLocation]  = useState("Yerevan, Armenia");
   const [limit,     setLimit]     = useState(10);
@@ -437,7 +448,7 @@ function ScraperTab() {
   return (
     <div className="flex flex-col gap-6">
       <p className="font-body text-sm text-text-muted">
-        Find businesses with customer experience problems on Google Maps. High pain scores = hot leads.
+        {t("admin.leads.scraper.description")}
       </p>
 
       {/* Search form */}
@@ -462,20 +473,20 @@ function ScraperTab() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="flex flex-col gap-1">
             <label className="font-mono text-[9px] text-text-muted uppercase tracking-widest">
-              Search Query
+              {t("admin.leads.scraper.searchQuery")}
             </label>
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
               onKeyDown={e => e.key === "Enter" && void scrape()}
-              placeholder="e.g. restaurant, hotel, pharmacy..."
+              placeholder={t("admin.leads.scraper.searchPlaceholder")}
               className="bg-bg-card border border-bg-border px-3 py-2 min-h-[44px] font-body text-base text-text-primary focus:outline-none focus:border-cyan-primary/60 placeholder:text-text-muted"
             />
           </div>
 
           <div className="flex flex-col gap-1">
             <label className="font-mono text-[9px] text-text-muted uppercase tracking-widest">
-              Location
+              {t("admin.leads.scraper.location")}
             </label>
             <input
               value={location}
@@ -491,7 +502,7 @@ function ScraperTab() {
 
           <div className="flex flex-col gap-1">
             <label className="font-mono text-[9px] text-text-muted uppercase tracking-widest">
-              Max Results
+              {t("admin.leads.scraper.maxResults")}
             </label>
             <select
               value={limit}
@@ -512,10 +523,10 @@ function ScraperTab() {
             disabled={loading || !query.trim()}
             className="font-mono text-[10px] uppercase tracking-widest px-5 py-3 min-h-[44px] bg-cyan-primary text-bg-base hover:bg-cyan-primary/80 transition-colors disabled:opacity-40 self-start sm:self-auto"
           >
-            {loading ? "Scanning…" : "Scan for Leads"}
+            {loading ? t("admin.leads.scraper.scanning") : t("admin.leads.scraper.scan")}
           </button>
           <span className="font-mono text-[9px] text-text-muted">
-            Searches Google Maps · Analyses reviews · Detects pain points
+            {t("admin.leads.scraper.scanDesc")}
           </span>
         </div>
       </div>
@@ -524,7 +535,7 @@ function ScraperTab() {
       {setupInfo && (
         <div className="border border-yellow-400/30 bg-yellow-400/5 p-5">
           <div className="font-mono text-[10px] text-yellow-400 uppercase tracking-widest mb-3">
-            Setup Required — Google Places API Key
+            {t("admin.leads.scraper.setupRequired")}
           </div>
           <div className="flex flex-col gap-1.5">
             {Object.entries(setupInfo).map(([k, v]) => (
@@ -559,10 +570,10 @@ function ScraperTab() {
         <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="font-mono text-[10px] text-text-muted uppercase tracking-widest">
-              {results.length} businesses found · sorted by pain score
+              {results.length} {t("admin.leads.scraper.found")}
             </div>
             <div className="font-mono text-[9px] text-text-muted">
-              {saved.size} saved as leads
+              {saved.size} {t("admin.leads.scraper.savedLeads")}
             </div>
           </div>
 
@@ -593,7 +604,7 @@ function ScraperTab() {
                       )}
                       {biz.pain_score >= 70 && (
                         <span className="font-mono text-[8px] text-red-400 border border-red-500/30 bg-red-500/5 px-1.5 py-0.5">
-                          HOT LEAD
+                          {t("admin.leads.scraper.hotLead")}
                         </span>
                       )}
                     </div>
@@ -605,7 +616,7 @@ function ScraperTab() {
                         <StarRating rating={biz.rating} />
                         {biz.review_count != null && (
                           <span className="font-mono text-[9px] text-text-muted">
-                            {biz.review_count.toLocaleString()} reviews
+                            {biz.review_count.toLocaleString()} {t("admin.leads.scraper.reviews")}
                           </span>
                         )}
                       </div>
@@ -619,7 +630,7 @@ function ScraperTab() {
 
                     <div className="mb-3">
                       <div className="font-mono text-[8px] text-text-muted uppercase tracking-widest mb-1">
-                        Pain Score
+                        {t("admin.leads.scraper.painScore")}
                       </div>
                       <ScoreBar score={biz.pain_score} />
                     </div>
@@ -627,7 +638,7 @@ function ScraperTab() {
                     {biz.sample_reviews.length > 0 && (
                       <details className="group">
                         <summary className="font-mono text-[9px] text-text-muted cursor-pointer hover:text-text-primary transition-colors select-none">
-                          View sample reviews ({biz.sample_reviews.length})
+                          {t("admin.leads.scraper.viewReviews")} ({biz.sample_reviews.length})
                         </summary>
                         <div className="mt-2 flex flex-col gap-2">
                           {biz.sample_reviews.map((r, i) => (
@@ -655,7 +666,7 @@ function ScraperTab() {
                       )}
                       <a href={biz.maps_url} target="_blank" rel="noopener noreferrer"
                         className="font-mono text-[10px] text-text-muted hover:text-cyan-primary transition-colors">
-                        Open on Maps →
+                        {t("admin.leads.scraper.openOnMaps")}
                       </a>
                     </div>
 
@@ -668,7 +679,7 @@ function ScraperTab() {
                           : "border-cyan-primary/40 text-cyan-primary hover:bg-cyan-primary/10"
                       }`}
                     >
-                      {saving === biz.place_id ? "Saving…" : saved.has(biz.place_id) ? "✓ Saved" : "Add Lead"}
+                      {saving === biz.place_id ? t("admin.leads.scraper.saving") : saved.has(biz.place_id) ? t("admin.leads.scraper.saved") : t("admin.leads.scraper.addLead")}
                     </button>
                   </div>
                 </div>
@@ -680,10 +691,204 @@ function ScraperTab() {
 
       {!loading && results.length === 0 && !error && (
         <div className="border border-dashed border-bg-border py-20 text-center">
-          <div className="font-mono text-xs text-text-muted">Search for businesses above to find leads</div>
+          <div className="font-mono text-xs text-text-muted">{t("admin.leads.scraper.noResults")}</div>
           <div className="font-mono text-[10px] text-text-muted opacity-60 mt-2">
-            InAi will analyse reviews and score pain points automatically
+            {t("admin.leads.scraper.noResultsHint")}
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Registered Users Tab ─────────────────────────────────────────────────────
+
+interface RegisteredUser {
+  id: string;
+  email: string;
+  full_name: string | null;
+  phone: string | null;
+  role: string;
+  created_at: string;
+  last_sign_in: string | null;
+  banned: boolean;
+  email_confirmed: boolean;
+  provider: string;
+}
+
+function exportUsersCSV(users: RegisteredUser[]) {
+  const header = ["Full Name", "Email", "Phone", "Role", "Signup Date", "Last Sign In", "Source", "Status"];
+  const rows = users.map((u) => [
+    u.full_name ?? "",
+    u.email,
+    u.phone ?? "",
+    u.role,
+    u.created_at ? new Date(u.created_at).toLocaleDateString("en-GB") : "",
+    u.last_sign_in ? new Date(u.last_sign_in).toLocaleDateString("en-GB") : "",
+    u.provider,
+    u.banned ? "banned" : "active",
+  ]);
+
+  const csv = [header, ...rows]
+    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+    .join("\n");
+
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `inai-users-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function UsersTab() {
+  const t = useT();
+  const [users, setUsers] = useState<RegisteredUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState<"all" | "client" | "developer" | "admin">("all");
+
+  useEffect(() => {
+    fetch("/api/admin/users")
+      .then(async (r) => {
+        const d = await r.json() as unknown;
+        if (!r.ok) {
+          setError((d as { error?: string }).error ?? `HTTP ${r.status}`);
+        } else {
+          setUsers(Array.isArray(d) ? d : []);
+        }
+        setLoading(false);
+      })
+      .catch((e: unknown) => {
+        setError(e instanceof Error ? e.message : "Network error");
+        setLoading(false);
+      });
+  }, []);
+
+  const filtered = users.filter((u) => {
+    const matchRole = roleFilter === "all" || u.role === roleFilter;
+    const matchQuery = !query ||
+      (u.full_name ?? "").toLowerCase().includes(query.toLowerCase()) ||
+      u.email.toLowerCase().includes(query.toLowerCase()) ||
+      (u.phone ?? "").includes(query);
+    return matchRole && matchQuery;
+  });
+
+  const ROLE_STYLES: Record<string, string> = {
+    admin:     "text-cyan-primary border-cyan-primary/30 bg-cyan-primary/5",
+    developer: "text-violet-400 border-violet-400/30 bg-violet-400/5",
+    client:    "text-text-muted border-bg-border",
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Toolbar */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+        <div className="flex flex-wrap gap-2">
+          {(["all", "client", "developer", "admin"] as const).map((r) => (
+            <button
+              key={r}
+              onClick={() => setRoleFilter(r)}
+              className={`font-mono text-[10px] tracking-widest uppercase px-3 py-2 min-h-[36px] border transition-colors ${
+                roleFilter === r
+                  ? "border-text-secondary text-text-primary bg-bg-card"
+                  : "border-bg-border text-text-muted hover:border-text-muted"
+              }`}
+            >
+              {r} <span className="opacity-60">({r === "all" ? users.length : users.filter(u => u.role === r).length})</span>
+            </button>
+          ))}
+        </div>
+        <button
+          onClick={() => exportUsersCSV(filtered)}
+          disabled={filtered.length === 0}
+          className="font-mono text-[10px] uppercase tracking-widest px-4 py-2 min-h-[36px] border border-cyan-primary/40 text-cyan-primary hover:bg-cyan-primary/10 transition-colors disabled:opacity-40 self-start sm:self-auto shrink-0"
+        >
+          {t("admin.leads.users.exportCsv")} ({filtered.length})
+        </button>
+      </div>
+
+      {/* Search */}
+      <div className="relative w-full sm:max-w-sm">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("admin.leads.users.searchPlaceholder")}
+          className="w-full bg-bg-card border border-bg-border focus:border-cyan-primary/60 outline-none px-4 py-2 pl-8 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted transition-colors"
+        />
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">⌕</span>
+      </div>
+
+      {error && (
+        <div className="px-4 py-3 border border-red-500/30 bg-red-500/5 font-mono text-xs text-red-400">
+          {t("admin.leads.users.failedToLoad")} {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex flex-col gap-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-12 bg-bg-card border border-bg-border animate-pulse" />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="py-16 text-center font-mono text-sm text-text-muted border border-bg-border">
+          {t("admin.leads.users.noUsers")}
+        </div>
+      ) : (
+        <div className="border border-bg-border overflow-x-auto -mx-4 md:mx-0">
+          <table className="w-full min-w-[760px]">
+            <thead>
+              <tr className="border-b border-bg-border bg-bg-card">
+                {[
+                  t("admin.leads.users.headers.nameEmail"),
+                  t("admin.leads.users.headers.phone"),
+                  t("admin.leads.users.headers.role"),
+                  t("admin.leads.users.headers.source"),
+                  t("admin.leads.users.headers.signedUp"),
+                  t("admin.leads.users.headers.status"),
+                ].map((h) => (
+                  <th key={h} className="text-left py-2.5 px-4 font-mono text-[9px] tracking-widest text-text-muted uppercase">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((u) => (
+                <tr key={u.id} className="border-b border-bg-border/50 hover:bg-bg-card transition-colors">
+                  <td className="py-3 px-4">
+                    <p className="font-body text-sm text-text-primary">{u.full_name || "—"}</p>
+                    <p className="font-mono text-[10px] text-text-muted">{u.email}</p>
+                  </td>
+                  <td className="py-3 px-4 font-mono text-xs text-text-secondary">
+                    {u.phone || <span className="text-text-muted">—</span>}
+                  </td>
+                  <td className="py-3 px-4">
+                    <span className={`font-mono text-[9px] tracking-widest uppercase px-2 py-0.5 border ${ROLE_STYLES[u.role] ?? ROLE_STYLES.client}`}>
+                      {u.role}
+                    </span>
+                  </td>
+                  <td className="py-3 px-4 font-mono text-[10px] text-text-muted uppercase tracking-wide">
+                    {u.provider}
+                  </td>
+                  <td className="py-3 px-4 font-mono text-[10px] text-text-muted">
+                    {u.created_at ? new Date(u.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"}
+                  </td>
+                  <td className="py-3 px-4">
+                    {u.banned ? (
+                      <span className="font-mono text-[9px] tracking-widest uppercase px-2 py-0.5 border text-red-400 border-red-400/30 bg-red-400/5">{t("admin.leads.users.banned")}</span>
+                    ) : (
+                      <span className="font-mono text-[9px] tracking-widest uppercase px-2 py-0.5 border text-emerald-400 border-emerald-400/30 bg-emerald-400/5">{t("admin.leads.users.active")}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
@@ -692,9 +897,10 @@ function ScraperTab() {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-type Tab = "leads" | "scraper";
+type Tab = "leads" | "users" | "scraper";
 
 function LeadsContent() {
+  const t = useT();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [tab, setTab] = useState<Tab>((searchParams.get("tab") as Tab) ?? "leads");
@@ -708,37 +914,48 @@ function LeadsContent() {
     <div className="p-4 md:p-8 max-w-6xl">
       {/* Header */}
       <div className="pt-2 pb-6">
-        <BracketLabel variant="default">Admin</BracketLabel>
+        <BracketLabel variant="default">{t("admin.leads.badge")}</BracketLabel>
         <h1 className="font-display text-2xl md:text-3xl font-black text-text-primary tracking-tight mt-2">
-          Leads
+          {t("admin.leads.heading")}
         </h1>
       </div>
 
       {/* Tabs */}
       <div className="flex gap-0 border-b border-bg-border mb-6 overflow-x-auto">
-        {(["leads", "scraper"] as Tab[]).map((t) => (
+        {([
+          { id: "leads",   label: t("admin.leads.tabs.pipeline")  },
+          { id: "users",   label: t("admin.leads.tabs.users") },
+          { id: "scraper", label: t("admin.leads.tabs.scraper")   },
+        ] as { id: Tab; label: string }[]).map(({ id, label }) => (
           <button
-            key={t}
-            onClick={() => switchTab(t)}
+            key={id}
+            onClick={() => switchTab(id)}
             className={`font-mono text-[10px] uppercase tracking-widest px-5 py-3 min-h-[44px] border-b-2 transition-colors whitespace-nowrap ${
-              tab === t
+              tab === id
                 ? "border-cyan-primary text-cyan-primary"
                 : "border-transparent text-text-muted hover:text-text-primary"
             }`}
           >
-            {t === "leads" ? "Pipeline" : "Scraper"}
+            {label}
           </button>
         ))}
       </div>
 
-      {tab === "leads"   ? <LeadsTab />   : <ScraperTab />}
+      {tab === "leads" && <LeadsTab />}
+      {tab === "users" && <UsersTab />}
+      {tab === "scraper" && <ScraperTab />}
     </div>
   );
 }
 
+function LeadsLoading() {
+  const t = useT();
+  return <div className="p-8 font-mono text-xs text-text-muted animate-pulse">{t("admin.leads.loading")}</div>;
+}
+
 export default function LeadsPage() {
   return (
-    <Suspense fallback={<div className="p-8 font-mono text-xs text-text-muted animate-pulse">Loading…</div>}>
+    <Suspense fallback={<LeadsLoading />}>
       <LeadsContent />
     </Suspense>
   );

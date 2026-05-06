@@ -11,24 +11,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-admin";
-
-// Layer 14 — In-process rate limit for the scraper (expensive external API calls).
-// 10 scrapes per hour per admin user.
-const _scraperLimits = new Map<string, { count: number; resetAt: number }>();
-
-function scraperRateLimited(userId: string): boolean {
-  const now = Date.now();
-  const WINDOW = 3600_000; // 1 hour
-  const LIMIT = 10;
-  const rec = _scraperLimits.get(userId);
-  if (!rec || now > rec.resetAt) {
-    _scraperLimits.set(userId, { count: 1, resetAt: now + WINDOW });
-    return false;
-  }
-  if (rec.count >= LIMIT) return true;
-  rec.count += 1;
-  return false;
-}
+import { ratelimit } from "@/lib/rate-limit";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -170,7 +153,7 @@ export async function POST(req: NextRequest) {
   if (guard instanceof NextResponse) return guard;
 
   // Layer 14 — Rate limit scraper to 10 calls/hour per admin
-  if (scraperRateLimited(guard.userId)) {
+  if (!(await ratelimit("scraper", guard.userId, { limit: 10, windowSec: 3600 }))) {
     return NextResponse.json(
       { error: "Scraper rate limit exceeded (10 searches/hour). Please wait before trying again." },
       { status: 429, headers: { "Retry-After": "3600" } },

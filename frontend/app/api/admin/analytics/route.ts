@@ -42,32 +42,35 @@ export async function GET() {
   const db = svc();
 
   // Last 6 months of revenue (paid invoices) + new leads + conversion
+  // Run ALL month queries in parallel instead of sequentially
   const MONTHS = 6;
-  const revenueByMonth: number[] = [];
-  const leadsByMonth:   number[] = [];
   const labels: string[] = [];
-
+  const monthRanges: Array<{ start: string; end: string }> = [];
   for (let i = MONTHS - 1; i >= 0; i--) {
-    const start = startOfMonth(i);
-    const end   = endOfMonth(i);
     labels.push(monthLabel(i));
-
-    const [revRes, leadsRes] = await Promise.all([
-      db.from("invoices")
-        .select("total_amd")
-        .eq("status", "paid")
-        .gte("created_at", start)
-        .lte("created_at", end),
-      db.from("leads")
-        .select("id", { count: "exact", head: true })
-        .gte("created_at", start)
-        .lte("created_at", end),
-    ]);
-
-    const rev = (revRes.data ?? []).reduce((sum, inv) => sum + (inv.total_amd ?? 0), 0);
-    revenueByMonth.push(rev);
-    leadsByMonth.push(leadsRes.count ?? 0);
+    monthRanges.push({ start: startOfMonth(i), end: endOfMonth(i) });
   }
+
+  const monthResults = await Promise.all(
+    monthRanges.map(({ start, end }) =>
+      Promise.all([
+        db.from("invoices")
+          .select("total_amd")
+          .eq("status", "paid")
+          .gte("created_at", start)
+          .lte("created_at", end),
+        db.from("leads")
+          .select("id", { count: "exact", head: true })
+          .gte("created_at", start)
+          .lte("created_at", end),
+      ])
+    )
+  );
+
+  const revenueByMonth = monthResults.map(([revRes]) =>
+    (revRes.data ?? []).reduce((sum, inv) => sum + (inv.total_amd ?? 0), 0)
+  );
+  const leadsByMonth = monthResults.map(([, leadsRes]) => leadsRes.count ?? 0);
 
   // Current stats
   const [

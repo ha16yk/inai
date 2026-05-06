@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useT } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 function DevNavLinks({
   pathname,
@@ -44,13 +46,13 @@ function DevNavLinks({
 }
 
 export function DeveloperSidebar() {
+  const t        = useT();
   const pathname = usePathname();
   const { user, signOut } = useAuth();
-  const [adminUnread, setAdminUnread] = useState(0);
+  const [adminUnread,  setAdminUnread]  = useState(0);
   const [clientUnread, setClientUnread] = useState(0);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileOpen,   setMobileOpen]   = useState(false);
 
-  // Close on route change
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
   useEffect(() => {
@@ -87,19 +89,23 @@ export function DeveloperSidebar() {
   }, [user]);
 
   const nav = [
-    { href: "/developer",            label: "Overview",     icon: "◈" },
-    { href: "/developer/projects",   label: "My Projects",  icon: "◉" },
-    { href: "/developer/clients",    label: "Client Chats", icon: "◑", badge: clientUnread },
-    { href: "/developer/tasks",      label: "My Tasks",     icon: "◫" },
-    { href: "/developer/admin-chat", label: "Admin Chat",   icon: "◉", badge: adminUnread },
-    { href: "/developer/profile",    label: "Profile",      icon: "◌" },
+    { href: "/developer",            label: t("developer.nav.overview"),   icon: "◈" },
+    { href: "/developer/projects",   label: t("developer.nav.projects"),   icon: "◉" },
+    { href: "/developer/clients",    label: t("developer.nav.clients"),    icon: "◑", badge: clientUnread },
+    { href: "/developer/tasks",      label: t("developer.nav.tasks"),      icon: "◫" },
+    { href: "/developer/admin-chat", label: t("developer.nav.adminChat"),  icon: "◉", badge: adminUnread },
+    { href: "/developer/profile",    label: t("developer.nav.profile"),    icon: "◌" },
   ];
 
   const bottomSection = (
     <div className="border-t border-bg-border p-3 flex flex-col gap-1">
+      <div className="flex items-center justify-between px-3 py-1">
+        <span className="font-mono text-[9px] text-text-muted tracking-widest uppercase">Theme</span>
+        <ThemeToggle />
+      </div>
       {user && (
         <div className="px-3 py-1 mb-1">
-          <div className="font-mono text-[9px] text-violet-400 tracking-widest uppercase">Developer</div>
+          <div className="font-mono text-[9px] text-violet-400 tracking-widest uppercase">{t("developer.role")}</div>
           <div className="font-mono text-[10px] text-text-muted truncate mt-0.5">{user.email}</div>
         </div>
       )}
@@ -107,7 +113,7 @@ export function DeveloperSidebar() {
         onClick={() => void signOut()}
         className="flex items-center gap-2 px-3 py-2 font-mono text-[10px] text-text-muted hover:text-red-400 tracking-widest uppercase transition-colors rounded-sm hover:bg-bg-card text-left"
       >
-        Sign Out →
+        {t("common.signOut")}
       </button>
     </div>
   );
@@ -118,7 +124,7 @@ export function DeveloperSidebar() {
       <aside className="hidden md:flex w-52 shrink-0 border-r border-bg-border bg-bg-surface flex-col h-screen sticky top-0">
         <div className="h-14 flex items-center px-5 border-b border-bg-border gap-2.5">
           <span className="font-display text-sm font-black tracking-[0.2em] text-text-primary uppercase">INAI</span>
-          <span className="font-mono text-[8px] text-violet-400 border border-violet-400/30 px-1.5 py-0.5 tracking-widest">DEV</span>
+          <span className="font-mono text-[8px] text-violet-400 border border-violet-400/30 px-1.5 py-0.5 tracking-widest">{t("developer.badge")}</span>
         </div>
         <nav className="flex-1 py-3 flex flex-col gap-0.5 px-2 overflow-y-auto">
           <DevNavLinks pathname={pathname} nav={nav} />
@@ -126,7 +132,7 @@ export function DeveloperSidebar() {
         {bottomSection}
       </aside>
 
-      {/* Mobile hamburger button */}
+      {/* Mobile hamburger */}
       <button
         onClick={() => setMobileOpen(true)}
         className="md:hidden fixed top-3 left-3 z-40 w-9 h-9 flex items-center justify-center bg-bg-surface border border-bg-border"
@@ -139,17 +145,13 @@ export function DeveloperSidebar() {
         </svg>
       </button>
 
-      {/* Mobile overlay sidebar */}
       {mobileOpen && (
         <>
-          <div
-            onClick={() => setMobileOpen(false)}
-            className="md:hidden fixed inset-0 z-40 bg-black/60"
-          />
+          <div onClick={() => setMobileOpen(false)} className="md:hidden fixed inset-0 z-40 bg-black/60" />
           <aside className="md:hidden fixed left-0 top-0 h-full w-64 z-50 bg-bg-surface border-r border-bg-border flex flex-col">
             <div className="h-14 flex items-center px-5 border-b border-bg-border gap-2.5 shrink-0">
               <span className="font-display text-sm font-black tracking-[0.2em] text-text-primary uppercase">INAI</span>
-              <span className="font-mono text-[8px] text-violet-400 border border-violet-400/30 px-1.5 py-0.5 tracking-widest">DEV</span>
+              <span className="font-mono text-[8px] text-violet-400 border border-violet-400/30 px-1.5 py-0.5 tracking-widest">{t("developer.badge")}</span>
               <button
                 onClick={() => setMobileOpen(false)}
                 className="ml-auto text-text-muted hover:text-text-primary font-mono text-lg leading-none"

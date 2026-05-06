@@ -55,5 +55,16 @@ export async function POST(req: NextRequest) {
     .eq("id", client_id);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  if (developer_id) {
+    await svc.from("notifications").insert({
+      user_id: developer_id,
+      type: "client_assigned",
+      title: "New client assigned",
+      body: "An admin assigned a new client to you.",
+      action_url: "/developer/clients",
+    });
+  }
+
   return NextResponse.json({ ok: true });
 }

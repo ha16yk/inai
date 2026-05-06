@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { BracketLabel } from "@/components/ui/BracketLabel";
+import { useT } from "@/lib/i18n";
 
 interface DevProject {
   id: string;
@@ -26,15 +27,15 @@ interface ProjectTask {
   position: number;
 }
 
-const STAGES = [
-  { key: "development",   label: "Development",  color: "#60a5fa" },
-  { key: "testing",       label: "Testing",      color: "#facc15" },
-  { key: "client_review", label: "Review",       color: "#fb923c" },
-  { key: "live",          label: "Live",         color: "#00d4d0" },
-  { key: "maintenance",   label: "Maintenance",  color: "#a0a0a0" },
-] as const;
+const STAGE_COLORS = {
+  development:   "#60a5fa",
+  testing:       "#facc15",
+  client_review: "#fb923c",
+  live:          "#00d4d0",
+  maintenance:   "#a0a0a0",
+} as const;
 
-const STAGE_COLOR: Record<string, string> = Object.fromEntries(STAGES.map(s => [s.key, s.color]));
+const STAGE_COLOR: Record<string, string> = STAGE_COLORS as Record<string, string>;
 
 const STATUS_STYLE: Record<string, string> = {
   todo:        "text-text-muted    border-bg-border",
@@ -52,6 +53,14 @@ function fmtDate(s: string | null) {
 }
 
 export default function DeveloperProjectsPage() {
+  const t = useT();
+  const STAGES = [
+    { key: "development",   label: t("developer.projects.stages.development"),  color: "#60a5fa" },
+    { key: "testing",       label: t("developer.projects.stages.testing"),      color: "#facc15" },
+    { key: "client_review", label: t("developer.projects.stages.review"),       color: "#fb923c" },
+    { key: "live",          label: t("developer.projects.stages.live"),         color: "#00d4d0" },
+    { key: "maintenance",   label: t("developer.projects.stages.maintenance"),  color: "#a0a0a0" },
+  ];
   const [projects, setProjects] = useState<DevProject[]>([]);
   const [loading,  setLoading]  = useState(true);
   const [error,    setError]    = useState<string | null>(null);
@@ -109,12 +118,12 @@ export default function DeveloperProjectsPage() {
   return (
     <div className="p-8 max-w-4xl">
       <div className="pt-2 pb-8">
-        <BracketLabel variant="cyan">Developer</BracketLabel>
+        <BracketLabel variant="cyan">{t("developer.projects.badge")}</BracketLabel>
         <h1 className="font-display text-3xl font-black text-text-primary tracking-tight mt-2">
-          My Projects
+          {t("developer.projects.heading")}
         </h1>
         <p className="font-mono text-[10px] text-text-muted tracking-widest mt-1">
-          Projects assigned to you · click to see tasks & stages
+          {t("developer.projects.subtitle")}
         </p>
       </div>
 
@@ -132,9 +141,9 @@ export default function DeveloperProjectsPage() {
         </div>
       ) : projects.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-bg-border">
-          <p className="font-body text-sm text-text-secondary">No projects assigned yet.</p>
+          <p className="font-body text-sm text-text-secondary">{t("developer.projects.noProjects")}</p>
           <p className="font-mono text-[10px] text-text-muted mt-1 tracking-widest">
-            The admin will assign you to projects from the Solutions panel.
+            {t("developer.projects.noProjectsHint")}
           </p>
         </div>
       ) : (
@@ -170,7 +179,7 @@ export default function DeveloperProjectsPage() {
                       )}
                       {client && (
                         <div className="flex items-center gap-1.5 mt-0.5 ml-5">
-                          <span className="font-mono text-[9px] text-cyan-primary/70">Client:</span>
+                          <span className="font-mono text-[9px] text-cyan-primary/70">{t("developer.projects.client")}</span>
                           <span className="font-mono text-[9px] text-text-muted">
                             {client.full_name}
                             {client.company_name ? ` · ${client.company_name}` : ""}
@@ -188,12 +197,12 @@ export default function DeveloperProjectsPage() {
                       </span>
                       {p.deadline && (
                         <span className={`font-mono text-[9px] ${isOverdue ? "text-red-400" : "text-text-muted"}`}>
-                          {isOverdue ? "⚠ " : ""}Deadline: {fmtDate(p.deadline)}
+                          {isOverdue ? t("developer.projects.overdueDeadline") : t("developer.projects.deadline")} {fmtDate(p.deadline)}
                         </span>
                       )}
                       {projectTasks.length > 0 && (
                         <span className="font-mono text-[9px] text-text-muted">
-                          {doneCount}/{projectTasks.length} tasks done
+                          {doneCount}/{projectTasks.length} {t("developer.projects.tasksDoneOf")}
                         </span>
                       )}
                     </div>
@@ -229,11 +238,11 @@ export default function DeveloperProjectsPage() {
                   <div className="border-t border-bg-border/60 px-6 py-5">
                     <div className="flex items-center justify-between mb-4">
                       <span className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
-                        Tasks & Steps ({projectTasks.length})
+                        {t("developer.projects.tasksSection")} ({projectTasks.length})
                       </span>
                       {projectTasks.length > 0 && (
                         <span className="font-mono text-[9px] text-emerald-400">
-                          {Math.round((doneCount / projectTasks.length) * 100)}% complete
+                          {Math.round((doneCount / projectTasks.length) * 100)}% {t("developer.projects.complete")}
                         </span>
                       )}
                     </div>
@@ -246,7 +255,7 @@ export default function DeveloperProjectsPage() {
                       </div>
                     ) : projectTasks.length === 0 ? (
                       <p className="font-mono text-[10px] text-text-muted italic py-4">
-                        No tasks created for this project yet. Admin will add tasks from the Solutions panel.
+                        {t("developer.projects.noTasks")}
                       </p>
                     ) : (
                       <div className="flex flex-col gap-2">
@@ -284,9 +293,9 @@ export default function DeveloperProjectsPage() {
                               onChange={e => void updateTaskStatus(task.id, p.id, e.target.value)}
                               className={`font-mono text-[9px] border px-2 py-0.5 outline-none bg-transparent cursor-pointer tracking-widest uppercase shrink-0 ${STATUS_STYLE[task.status] ?? ""}`}
                             >
-                              <option value="todo">Todo</option>
-                              <option value="in_progress">In Progress</option>
-                              <option value="done">Done</option>
+                              <option value="todo">{t("developer.projects.taskStatus.todo")}</option>
+                              <option value="in_progress">{t("developer.projects.taskStatus.in_progress")}</option>
+                              <option value="done">{t("developer.projects.taskStatus.done")}</option>
                             </select>
                           </div>
                         ))}

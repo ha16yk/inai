@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useT } from "@/lib/i18n";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 
 interface DevTask {
   id: string;
   title: string;
   description: string | null;
-  status: "todo" | "in_progress" | "done";
+  status: "todo" | "in_progress" | "review" | "done";
   priority: "low" | "medium" | "high";
   due_date: string | null;
   assigned_by: string | null;
@@ -53,9 +54,15 @@ function TaskCard({
   onDelete: (id: string) => void;
   updating: string | null;
 }) {
+  const t = useT();
   const overdue = task.due_date && new Date(task.due_date) < new Date() && task.status !== "done";
-  const NEXT: Record<DevTask["status"], DevTask["status"] | null> = { todo: "in_progress", in_progress: "done", done: null };
-  const NEXT_LABEL: Record<DevTask["status"], string> = { todo: "Start", in_progress: "Mark Done", done: "" };
+  const NEXT: Record<DevTask["status"], DevTask["status"] | null> = { todo: "in_progress", in_progress: "review", review: "done", done: null };
+  const NEXT_LABEL: Record<DevTask["status"], string> = {
+    todo: t("developer.tasks.taskActions.start"),
+    in_progress: t("developer.tasks.taskActions.review"),
+    review: t("developer.tasks.taskActions.markDone"),
+    done: "",
+  };
   const next = NEXT[task.status];
 
   return (
@@ -70,7 +77,7 @@ function TaskCard({
           <span className={`font-mono text-[8px] border px-1.5 py-0.5 shrink-0 ${
             overdue ? "border-red-500/30 text-red-400" : "border-bg-border text-text-muted"
           }`}>
-            {overdue ? "overdue · " : ""}{new Date(task.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+            {overdue ? `${t("developer.tasks.overdue")} · ` : ""}{new Date(task.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
           </span>
         )}
         <span className="font-mono text-[8px] text-text-muted ml-auto shrink-0">{timeAgo(task.created_at)}</span>
@@ -127,6 +134,7 @@ function ClientTaskCard({
   onStatus: (id: string, s: ClientTask["status"]) => void;
   updating: string | null;
 }) {
+  const t = useT();
   const [showChat, setShowChat] = useState(false);
   const [msgs, setMsgs]         = useState<TaskChatMsg[]>([]);
   const [msgsLoaded, setMsgsLoaded] = useState(false);
@@ -177,7 +185,10 @@ function ClientTaskCard({
     todo: "in_progress", in_progress: "review", review: "done", done: null,
   };
   const NEXT_LABEL: Record<ClientTask["status"], string> = {
-    todo: "Start", in_progress: "Send for Review", review: "Mark Done", done: "",
+    todo: t("developer.tasks.taskActions.start"),
+    in_progress: t("developer.tasks.taskActions.sendForReview"),
+    review: t("developer.tasks.taskActions.markDone"),
+    done: "",
   };
   const S_STYLE: Record<string, string> = {
     todo:        "border-bg-border text-text-muted",
@@ -203,7 +214,7 @@ function ClientTaskCard({
           )}
           {task.due_date && (
             <span className={`font-mono text-[8px] border px-1.5 py-0.5 shrink-0 ${overdue ? "border-red-500/30 text-red-400" : "border-bg-border text-text-muted"}`}>
-              {overdue ? "overdue" : new Date(task.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+              {overdue ? t("developer.tasks.overdue") : new Date(task.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
             </span>
           )}
         </div>
@@ -229,7 +240,7 @@ function ClientTaskCard({
                 : "border-bg-border text-text-muted hover:text-text-primary"
             }`}
           >
-            {showChat ? "Hide Chat" : "Chat"}
+            {showChat ? t("developer.tasks.hideChat") : t("developer.tasks.chat")}
           </button>
         </div>
       </div>
@@ -239,14 +250,14 @@ function ClientTaskCard({
         <div className="border-t border-bg-border flex flex-col" style={{ maxHeight: 280 }}>
           <div className="flex-1 overflow-y-auto px-3 py-2 flex flex-col gap-1.5" style={{ minHeight: 120, maxHeight: 200 }}>
             {!msgsLoaded ? (
-              <div className="font-mono text-[9px] text-text-muted animate-pulse text-center py-3">Loading…</div>
+              <div className="font-mono text-[9px] text-text-muted animate-pulse text-center py-3">{t("developer.tasks.loadingMessages")}</div>
             ) : msgs.length === 0 ? (
-              <div className="font-mono text-[9px] text-text-muted text-center py-3 opacity-60">No messages yet.</div>
+              <div className="font-mono text-[9px] text-text-muted text-center py-3 opacity-60">{t("developer.tasks.noMessages")}</div>
             ) : (
               msgs.map(m => (
                 <div key={m.id} className={`flex flex-col ${m.sender_role === "developer" ? "items-end" : "items-start"}`}>
                   <div className="font-mono text-[7px] text-text-muted px-1 mb-0.5">
-                    {m.sender_role === "developer" ? "You" : m.profiles?.full_name ?? m.sender_role} · {tAgo(m.created_at)}
+                    {m.sender_role === "developer" ? t("developer.adminChat.you") : m.profiles?.full_name ?? m.sender_role} · {tAgo(m.created_at)}
                   </div>
                   <div className={`max-w-[85%] px-2.5 py-1.5 font-body text-xs leading-relaxed ${
                     m.sender_role === "developer"
@@ -265,7 +276,7 @@ function ClientTaskCard({
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={e => e.key === "Enter" && !e.shiftKey && void sendMsg()}
-              placeholder="Message client…"
+              placeholder={t("developer.tasks.messageClient")}
               className="flex-1 bg-bg-base border border-bg-border px-2.5 py-1.5 font-body text-xs text-text-primary focus:outline-none focus:border-violet-400/60 placeholder:text-text-muted"
             />
             <button onClick={() => void sendMsg()} disabled={sending || !input.trim()}
@@ -289,6 +300,14 @@ interface AssignedClient {
 // ══════════════════════════════════════════════════════════════════════════════
 export default function DeveloperTasksPage() {
   const { user } = useAuth();
+  const t = useT();
+
+  const KANBAN_COLS: { status: DevTask["status"]; label: string; color: string }[] = [
+    { status: "todo",        label: t("developer.tasks.filters.todo"),   color: "#6b7280" },
+    { status: "in_progress", label: t("developer.tasks.filters.active"), color: "#8b5cf6" },
+    { status: "review",      label: t("developer.tasks.taskActions.review"), color: "#f59e0b" },
+    { status: "done",        label: t("developer.tasks.filters.done"),   color: "#34d399" },
+  ];
 
   const [myTasks,        setMyTasks]        = useState<DevTask[]>([]);
   const [clientTasks,    setClientTasks]    = useState<ClientTask[]>([]);
@@ -296,10 +315,14 @@ export default function DeveloperTasksPage() {
   const [loading,        setLoading]        = useState(true);
   const [tab,            setTab]            = useState<"personal" | "client">("personal");
   const [filter,         setFilter]         = useState<"all" | DevTask["status"]>("all");
+  const [kanban,         setKanban]         = useState(false);
+  const [dragId,         setDragId]         = useState<string | null>(null);
+  const [dragOver,       setDragOver]       = useState<DevTask["status"] | null>(null);
   const [updating,       setUpdating]       = useState<string | null>(null);
   const [showForm,       setShowForm]       = useState(false);
   const [showClientForm, setShowClientForm] = useState(false);
-  const [saving,         setSaving]         = useState(false);
+  const [savingPersonal, setSavingPersonal] = useState(false);
+  const [savingClient,   setSavingClient]   = useState(false);
 
   const titleRef = useRef<HTMLInputElement>(null);
   const clientTitleRef = useRef<HTMLInputElement>(null);
@@ -359,8 +382,8 @@ export default function DeveloperTasksPage() {
   }, [user]);
 
   async function createTask() {
-    if (!form.title.trim() || saving) return;
-    setSaving(true);
+    if (!form.title.trim() || savingPersonal) return;
+    setSavingPersonal(true);
     const r = await fetch("/api/developer/tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -372,12 +395,12 @@ export default function DeveloperTasksPage() {
       setForm({ title: "", description: "", priority: "medium", due_date: "" });
       setShowForm(false);
     }
-    setSaving(false);
+    setSavingPersonal(false);
   }
 
   async function createClientTask() {
-    if (!clientForm.title.trim() || !clientForm.client_id || saving) return;
-    setSaving(true);
+    if (!clientForm.title.trim() || !clientForm.client_id || savingClient) return;
+    setSavingClient(true);
     const r = await fetch("/api/developer/client-tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -392,7 +415,7 @@ export default function DeveloperTasksPage() {
       const err = await r.json() as { error?: string };
       alert(err.error ?? "Failed to create task");
     }
-    setSaving(false);
+    setSavingClient(false);
   }
 
   async function updateMyStatus(id: string, status: DevTask["status"]) {
@@ -429,30 +452,45 @@ export default function DeveloperTasksPage() {
   const counts = {
     todo:        myTasks.filter(t => t.status === "todo").length,
     in_progress: myTasks.filter(t => t.status === "in_progress").length,
+    review:      myTasks.filter(t => t.status === "review").length,
     done:        myTasks.filter(t => t.status === "done").length,
   };
+
 
   return (
     <div className="p-8 max-w-5xl">
       <div className="pt-2 pb-6 flex items-start justify-between gap-4">
         <div>
-          <BracketLabel variant="cyan">Tasks</BracketLabel>
-          <h1 className="font-display text-3xl font-black text-text-primary tracking-tight mt-2">My Tasks</h1>
+          <BracketLabel variant="cyan">{t("developer.tasks.badge")}</BracketLabel>
+          <h1 className="font-display text-3xl font-black text-text-primary tracking-tight mt-2">{t("developer.tasks.heading")}</h1>
         </div>
         <div className="flex gap-2 mt-2">
+          {tab === "personal" && (
+            <button
+              onClick={() => setKanban(v => !v)}
+              className={`font-mono text-[10px] uppercase tracking-widest px-3 py-2.5 border transition-colors shrink-0 ${
+                kanban
+                  ? "border-violet-400/60 bg-violet-400/10 text-violet-400"
+                  : "border-bg-border text-text-muted hover:text-text-primary"
+              }`}
+              title="Toggle kanban view"
+            >
+              {kanban ? t("developer.tasks.listView") : t("developer.tasks.kanbanView")}
+            </button>
+          )}
           {tab === "client" && assignedClients.length > 0 && (
             <button
               onClick={() => { setShowClientForm(v => !v); setTimeout(() => clientTitleRef.current?.focus(), 50); }}
               className="font-mono text-[10px] uppercase tracking-widest px-4 py-2.5 border border-cyan-primary/40 text-cyan-primary hover:bg-cyan-primary/10 transition-colors shrink-0"
             >
-              + Client Task
+              {t("developer.tasks.addClientTask")}
             </button>
           )}
           <button
             onClick={() => { setShowForm(v => !v); setTimeout(() => titleRef.current?.focus(), 50); }}
             className="font-mono text-[10px] uppercase tracking-widest px-4 py-2.5 border border-violet-400/40 text-violet-400 hover:bg-violet-400/10 transition-colors shrink-0"
           >
-            + New Task
+              {t("developer.tasks.addTask")}
           </button>
         </div>
       </div>
@@ -460,19 +498,19 @@ export default function DeveloperTasksPage() {
       {/* New task form */}
       {showForm && (
         <div className="mb-6 p-5 border border-violet-400/20 bg-bg-surface flex flex-col gap-3">
-          <div className="font-mono text-[9px] text-violet-400 uppercase tracking-widest">New Personal Task</div>
+          <div className="font-mono text-[9px] text-violet-400 uppercase tracking-widest">{t("developer.tasks.newPersonalTask")}</div>
           <input
             ref={titleRef}
             value={form.title}
             onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
             onKeyDown={e => e.key === "Enter" && void createTask()}
-            placeholder="Task title…"
+            placeholder={t("developer.tasks.taskTitlePlaceholder")}
             className="bg-bg-card border border-bg-border px-3 py-2 font-body text-sm text-text-primary focus:outline-none focus:border-violet-400/60 placeholder:text-text-muted"
           />
           <textarea
             value={form.description}
             onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
-            placeholder="Description (optional)"
+            placeholder={t("developer.tasks.descriptionPlaceholder")}
             rows={2}
             className="bg-bg-card border border-bg-border px-3 py-2 font-body text-sm text-text-primary focus:outline-none focus:border-violet-400/60 placeholder:text-text-muted resize-none"
           />
@@ -482,9 +520,9 @@ export default function DeveloperTasksPage() {
               onChange={e => setForm(p => ({ ...p, priority: e.target.value as DevTask["priority"] }))}
               className="bg-bg-card border border-bg-border px-3 py-2 font-mono text-xs text-text-primary focus:outline-none focus:border-violet-400/60"
             >
-              <option value="low">Low Priority</option>
-              <option value="medium">Medium Priority</option>
-              <option value="high">High Priority</option>
+              <option value="low">{t("developer.tasks.priorities.low")}</option>
+              <option value="medium">{t("developer.tasks.priorities.medium")}</option>
+              <option value="high">{t("developer.tasks.priorities.high")}</option>
             </select>
             <input
               type="date"
@@ -496,16 +534,16 @@ export default function DeveloperTasksPage() {
           <div className="flex gap-2">
             <button
               onClick={() => void createTask()}
-              disabled={!form.title.trim() || saving}
+              disabled={!form.title.trim() || savingPersonal}
               className="font-mono text-[10px] uppercase tracking-widest px-4 py-2 bg-violet-400 text-bg-base hover:bg-violet-300 transition-colors disabled:opacity-40"
             >
-              {saving ? "Saving…" : "Create Task"}
+              {savingPersonal ? t("developer.tasks.saving") : t("developer.tasks.createTask")}
             </button>
             <button
               onClick={() => setShowForm(false)}
               className="font-mono text-[10px] uppercase tracking-widest px-4 py-2 border border-bg-border text-text-muted hover:text-text-primary transition-colors"
             >
-              Cancel
+              {t("developer.tasks.cancel")}
             </button>
           </div>
         </div>
@@ -514,13 +552,13 @@ export default function DeveloperTasksPage() {
       {/* New client task form */}
       {showClientForm && tab === "client" && (
         <div className="mb-6 p-5 border border-cyan-primary/20 bg-bg-surface flex flex-col gap-3">
-          <div className="font-mono text-[9px] text-cyan-primary uppercase tracking-widest">New Client Task</div>
+          <div className="font-mono text-[9px] text-cyan-primary uppercase tracking-widest">{t("developer.tasks.newClientTask")}</div>
           <select
             value={clientForm.client_id}
             onChange={e => setClientForm(p => ({ ...p, client_id: e.target.value }))}
             className="bg-bg-card border border-bg-border px-3 py-2 font-body text-sm text-text-primary focus:outline-none focus:border-cyan-primary/60"
           >
-            <option value="">Select client…</option>
+            <option value="">{t("developer.tasks.selectClient")}</option>
             {assignedClients.map(c => (
               <option key={c.id} value={c.id}>
                 {c.full_name ?? c.email}{c.company_name ? ` — ${c.company_name}` : ""}
@@ -532,13 +570,13 @@ export default function DeveloperTasksPage() {
             value={clientForm.title}
             onChange={e => setClientForm(p => ({ ...p, title: e.target.value }))}
             onKeyDown={e => e.key === "Enter" && void createClientTask()}
-            placeholder="Task title…"
+            placeholder={t("developer.tasks.taskTitlePlaceholder")}
             className="bg-bg-card border border-bg-border px-3 py-2 font-body text-sm text-text-primary focus:outline-none focus:border-cyan-primary/60 placeholder:text-text-muted"
           />
           <textarea
             value={clientForm.description}
             onChange={e => setClientForm(p => ({ ...p, description: e.target.value }))}
-            placeholder="Description (optional)"
+            placeholder={t("developer.tasks.descriptionPlaceholder")}
             rows={2}
             className="bg-bg-card border border-bg-border px-3 py-2 font-body text-sm text-text-primary focus:outline-none focus:border-cyan-primary/60 placeholder:text-text-muted resize-none"
           />
@@ -548,9 +586,9 @@ export default function DeveloperTasksPage() {
               onChange={e => setClientForm(p => ({ ...p, priority: e.target.value as DevTask["priority"] }))}
               className="bg-bg-card border border-bg-border px-3 py-2 font-mono text-xs text-text-primary focus:outline-none focus:border-cyan-primary/60"
             >
-              <option value="low">Low Priority</option>
-              <option value="medium">Medium Priority</option>
-              <option value="high">High Priority</option>
+              <option value="low">{t("developer.tasks.priorities.low")}</option>
+              <option value="medium">{t("developer.tasks.priorities.medium")}</option>
+              <option value="high">{t("developer.tasks.priorities.high")}</option>
             </select>
             <input
               type="date"
@@ -562,16 +600,16 @@ export default function DeveloperTasksPage() {
           <div className="flex gap-2">
             <button
               onClick={() => void createClientTask()}
-              disabled={!clientForm.title.trim() || !clientForm.client_id || saving}
+              disabled={!clientForm.title.trim() || !clientForm.client_id || savingClient}
               className="font-mono text-[10px] uppercase tracking-widest px-4 py-2 bg-cyan-primary text-bg-base hover:bg-cyan-primary/80 transition-colors disabled:opacity-40"
             >
-              {saving ? "Saving…" : "Create Task"}
+              {savingClient ? t("developer.tasks.saving") : t("developer.tasks.createTask")}
             </button>
             <button
               onClick={() => setShowClientForm(false)}
               className="font-mono text-[10px] uppercase tracking-widest px-4 py-2 border border-bg-border text-text-muted hover:text-text-primary transition-colors"
             >
-              Cancel
+              {t("developer.tasks.cancel")}
             </button>
           </div>
         </div>
@@ -585,7 +623,7 @@ export default function DeveloperTasksPage() {
             tab === "personal" ? "border-violet-400 text-violet-400" : "border-transparent text-text-muted hover:text-text-primary"
           }`}
         >
-          Personal Tasks ({myTasks.length})
+          {t("developer.tasks.personalTabs")} ({myTasks.length})
         </button>
         <button
           onClick={() => setTab("client")}
@@ -593,7 +631,7 @@ export default function DeveloperTasksPage() {
             tab === "client" ? "border-cyan-primary text-cyan-primary" : "border-transparent text-text-muted hover:text-text-primary"
           }`}
         >
-          Client Tasks ({clientTasks.length})
+          {t("developer.tasks.clientTabs")} ({clientTasks.length})
         </button>
       </div>
 
@@ -610,10 +648,10 @@ export default function DeveloperTasksPage() {
                   : "border-bg-border text-text-muted hover:text-text-primary"
               }`}
             >
-              {s === "all" ? `All (${myTasks.length})`
-                : s === "todo"        ? `Todo (${counts.todo})`
-                : s === "in_progress" ? `Active (${counts.in_progress})`
-                :                       `Done (${counts.done})`}
+              {s === "all" ? `${t("developer.tasks.filters.all")} (${myTasks.length})`
+                : s === "todo"        ? `${t("developer.tasks.filters.todo")} (${counts.todo})`
+                : s === "in_progress" ? `${t("developer.tasks.filters.active")} (${counts.in_progress})`
+                :                       `${t("developer.tasks.filters.done")} (${counts.done})`}
             </button>
           ))}
         </div>
@@ -629,8 +667,57 @@ export default function DeveloperTasksPage() {
         <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
           <div className="size-12 rounded-full bg-bg-card border border-bg-border flex items-center justify-center text-text-muted text-xl">✓</div>
           <p className="font-mono text-[10px] text-text-muted">
-            {tab === "personal" ? "No tasks. Click \"+ New Task\" to add one." : "No client tasks assigned to you yet."}
+            {tab === "personal" ? t("developer.tasks.noPersonalTasks") : t("developer.tasks.noClientTasks")}
           </p>
+        </div>
+      ) : tab === "personal" && kanban ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+          {KANBAN_COLS.map(col => {
+            const colTasks = myTasks.filter(tk => tk.status === col.status);
+            return (
+              <div
+                key={col.status}
+                onDragOver={e => { e.preventDefault(); setDragOver(col.status); }}
+                onDragLeave={() => setDragOver(null)}
+                onDrop={() => {
+                  if (dragId && dragId !== col.status) {
+                    const task = myTasks.find(tk => tk.id === dragId);
+                    if (task && task.status !== col.status) updateMyStatus(dragId, col.status);
+                  }
+                  setDragId(null);
+                  setDragOver(null);
+                }}
+                className={`flex flex-col gap-2 min-h-32 p-2 border transition-colors ${
+                  dragOver === col.status ? "border-opacity-60 bg-bg-card/60" : "border-bg-border/40"
+                }`}
+                style={dragOver === col.status ? { borderColor: col.color } : {}}
+              >
+                <div className="flex items-center gap-2 px-1 py-1 mb-1">
+                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: col.color }} />
+                  <span className="font-mono text-[9px] uppercase tracking-widest" style={{ color: col.color }}>
+                    {col.label}
+                  </span>
+                  <span className="font-mono text-[9px] text-text-muted ml-auto">{colTasks.length}</span>
+                </div>
+                {colTasks.map(t => (
+                  <div
+                    key={t.id}
+                    draggable
+                    onDragStart={() => setDragId(t.id)}
+                    onDragEnd={() => { setDragId(null); setDragOver(null); }}
+                    className={`cursor-grab active:cursor-grabbing transition-opacity ${dragId === t.id ? "opacity-40" : "opacity-100"}`}
+                  >
+                    <TaskCard task={t} onStatus={updateMyStatus} onDelete={deleteTask} updating={updating} />
+                  </div>
+                ))}
+                {colTasks.length === 0 && (
+                  <div className="flex-1 flex items-center justify-center py-6">
+                    <span className="font-mono text-[9px] text-text-muted/40">{t("developer.tasks.dropHere")}</span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">

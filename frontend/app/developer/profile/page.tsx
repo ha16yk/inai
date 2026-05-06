@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useT } from "@/lib/i18n";
 
 interface Profile {
   full_name: string | null;
@@ -13,6 +14,7 @@ interface Profile {
 
 export default function DeveloperProfilePage() {
   const { user } = useAuth();
+  const t = useT();
   const [profile, setProfile] = useState<Profile>({ full_name: null, company_name: null, phone: null, industry: null });
   const [loading, setLoading]   = useState(true);
   const [saving,  setSaving]    = useState(false);
@@ -42,15 +44,22 @@ export default function DeveloperProfilePage() {
       body: JSON.stringify(profile),
     });
     if (r.ok) { setSaved(true); setTimeout(() => setSaved(false), 3000); }
-    else { const d = await r.json() as { detail?: string }; setError(d.detail ?? "Failed to save"); }
+    else { const d = await r.json() as { detail?: string }; setError(d.detail ?? t("developer.profile.saveFailed")); }
     setSaving(false);
   }
+
+  const editFields = [
+    { key: "full_name",    label: t("developer.profile.fields.fullName"),  type: "text", placeholder: t("developer.profile.placeholders.fullName") },
+    { key: "phone",        label: t("developer.profile.fields.phone"),     type: "tel",  placeholder: t("developer.profile.placeholders.phone") },
+    { key: "company_name", label: t("developer.profile.fields.company"),   type: "text", placeholder: t("developer.profile.placeholders.company") },
+    { key: "industry",     label: t("developer.profile.fields.specialty"), type: "text", placeholder: t("developer.profile.placeholders.specialty") },
+  ] as const;
 
   return (
     <div className="p-8 max-w-2xl">
       <div className="pt-2 pb-8">
-        <BracketLabel variant="cyan">Account</BracketLabel>
-        <h1 className="font-display text-3xl font-black text-text-primary tracking-tight mt-2">Profile</h1>
+        <BracketLabel variant="cyan">{t("developer.profile.badge")}</BracketLabel>
+        <h1 className="font-display text-3xl font-black text-text-primary tracking-tight mt-2">{t("developer.profile.heading")}</h1>
       </div>
 
       {loading ? (
@@ -63,7 +72,7 @@ export default function DeveloperProfilePage() {
         <div className="flex flex-col gap-5">
           {/* Email (read-only) */}
           <div className="flex flex-col gap-1.5">
-            <label className="font-mono text-[9px] text-text-muted uppercase tracking-widest">Email</label>
+            <label className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("developer.profile.email")}</label>
             <div className="bg-bg-card border border-bg-border px-4 py-3 font-body text-sm text-text-muted">
               {user?.email ?? "—"}
             </div>
@@ -71,19 +80,14 @@ export default function DeveloperProfilePage() {
 
           {/* Role (read-only) */}
           <div className="flex flex-col gap-1.5">
-            <label className="font-mono text-[9px] text-text-muted uppercase tracking-widest">Role</label>
+            <label className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("developer.profile.role")}</label>
             <div className="bg-bg-card border border-bg-border px-4 py-3 font-mono text-sm text-violet-400">
-              Developer
+              {t("developer.profile.roleValue")}
             </div>
           </div>
 
           {/* Editable fields */}
-          {([
-            { key: "full_name",    label: "Full Name",    type: "text",  placeholder: "Your full name" },
-            { key: "phone",        label: "Phone",        type: "tel",   placeholder: "+1 555 000 0000" },
-            { key: "company_name", label: "Company",      type: "text",  placeholder: "Optional" },
-            { key: "industry",     label: "Specialty",    type: "text",  placeholder: "e.g. Full-stack, AI, Mobile…" },
-          ] as const).map(({ key, label, type, placeholder }) => (
+          {editFields.map(({ key, label, type, placeholder }) => (
             <div key={key} className="flex flex-col gap-1.5">
               <label className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{label}</label>
               <input
@@ -105,7 +109,7 @@ export default function DeveloperProfilePage() {
             disabled={saving}
             className="self-start font-mono text-[10px] uppercase tracking-widest px-6 py-3 bg-violet-400 text-bg-base hover:bg-violet-300 transition-colors disabled:opacity-40 mt-2"
           >
-            {saving ? "Saving…" : saved ? "Saved ✓" : "Save Changes"}
+            {saving ? t("developer.profile.saving") : saved ? t("developer.profile.saved") : t("developer.profile.save")}
           </button>
         </div>
       )}

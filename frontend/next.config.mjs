@@ -13,9 +13,22 @@ const connectSrc = [
   ...(supabaseHost && !supabaseHost.startsWith("localhost")
     ? [`https://${supabaseHost}`, `wss://${supabaseHost}`]
     : []),
-  // Retell AI voice infrastructure
+  // Retell AI voice infrastructure. The Retell SDK connects to api.retellai.com
+  // for the REST call, then opens a WebSocket to a LiveKit signaling server
+  // (the URL is embedded in the access_token). Without LiveKit hosts in
+  // connect-src the browser blocks the WS with "could not establish signal
+  // connection: Failed to fetch".
   "https://api.retellai.com",
   "wss://*.retellai.com",
+  "https://*.livekit.cloud",
+  "wss://*.livekit.cloud",
+  "https://*.retell-livekit.com",
+  "wss://*.retell-livekit.com",
+  "https://*.retellai.io",
+  "wss://*.retellai.io",
+  // Generic LiveKit infra (newer regions sometimes route here)
+  "https://*.livekit.io",
+  "wss://*.livekit.io",
   // Local Supabase CLI (supabase start) and local backend
   ...(isDev ? ["http://localhost:*", "ws://localhost:*"] : []),
 ].join(" ");
@@ -82,6 +95,16 @@ const nextConfig = {
 
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
+  },
+
+  async redirects() {
+    return [
+      {
+        source: "/solutions/smart-inventory-system",
+        destination: "/solutions/inventory-management-system",
+        permanent: true,
+      },
+    ];
   },
 
   async rewrites() {

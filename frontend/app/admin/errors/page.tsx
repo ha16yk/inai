@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { createClient } from "@/lib/supabase/client";
+import { useT } from "@/lib/i18n";
 
 interface AppError {
   id: string;
@@ -61,6 +62,7 @@ function suggestReason(err: AppError): string {
 }
 
 export default function AdminErrorsPage() {
+  const t = useT();
   const [errors, setErrors]             = useState<AppError[]>([]);
   const [loading, setLoading]           = useState(true);
   const [expanded, setExpanded]         = useState<string | null>(null);
@@ -183,18 +185,18 @@ export default function AdminErrorsPage() {
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
         <div>
-          <BracketLabel variant="default">Admin</BracketLabel>
+          <BracketLabel variant="default">{t("admin.errors.badge")}</BracketLabel>
           <h1 className="font-display text-3xl font-black text-text-primary tracking-tight mt-2">
-            Log Monitor
+            {t("admin.errors.heading")}
           </h1>
           <p className="font-mono text-[10px] text-text-muted mt-1">
-            Site-wide logs: errors, warnings, and info. Resolution reasons are tracked for every change.
+            {t("admin.errors.subtitle")}
           </p>
         </div>
         <div className="flex items-center gap-2 mt-1 flex-wrap lg:justify-end">
           {unresolvedCount > 0 && (
             <span className="font-mono text-[10px] px-2.5 py-1 bg-red-500/10 border border-red-500/30 text-red-400 tracking-widest">
-              {unresolvedCount} ACTIVE
+              {unresolvedCount} {t("admin.errors.active")}
             </span>
           )}
           {duplicates > 0 && (
@@ -203,7 +205,7 @@ export default function AdminErrorsPage() {
               disabled={autoResolving}
               className="font-mono text-[9px] tracking-widest uppercase text-violet-400 hover:text-violet-300 border border-violet-400/30 px-3 py-2 min-h-[36px] transition-colors disabled:opacity-40"
             >
-              {autoResolving ? "Resolving…" : `Dedup (${duplicates})`}
+              {autoResolving ? t("admin.errors.resolving") : `${t("admin.errors.dedup")} (${duplicates})`}
             </button>
           )}
           {autoResolvable > 0 && (
@@ -212,7 +214,7 @@ export default function AdminErrorsPage() {
               disabled={autoResolving}
               className="font-mono text-[9px] tracking-widest uppercase text-yellow-400 hover:text-yellow-300 border border-yellow-400/30 px-3 py-2 min-h-[36px] transition-colors disabled:opacity-40"
             >
-              {autoResolving ? "Resolving…" : `Auto-resolve old (${autoResolvable})`}
+              {autoResolving ? t("admin.errors.resolving") : `${t("admin.errors.autoResolveOld")} (${autoResolvable})`}
             </button>
           )}
           {unresolvedCount > 0 && displayed.some(e => !e.resolved) && (
@@ -220,14 +222,14 @@ export default function AdminErrorsPage() {
               onClick={() => void resolveAll()}
               className="font-mono text-[9px] tracking-widest uppercase text-emerald-400 hover:text-emerald-300 border border-emerald-400/30 px-3 py-2 min-h-[36px] transition-colors"
             >
-              Resolve all
+              {t("admin.errors.resolveAll")}
             </button>
           )}
           <button
             onClick={() => setShowResolved(v => !v)}
             className="font-mono text-[9px] tracking-widest uppercase text-text-muted hover:text-text-primary border border-bg-border px-3 py-2 min-h-[36px] transition-colors"
           >
-            {showResolved ? "Hide resolved" : "Show resolved"}
+            {showResolved ? t("admin.errors.hideResolved") : t("admin.errors.showResolved")}
           </button>
         </div>
       </div>
@@ -246,7 +248,7 @@ export default function AdminErrorsPage() {
             <span className={`font-mono text-2xl font-black ${
               lvl === "error" ? "text-red-400" : lvl === "warning" ? "text-yellow-400" : "text-blue-400"
             }`}>{byLevel[lvl]}</span>
-            <span className="font-mono text-[9px] text-text-muted">unresolved</span>
+            <span className="font-mono text-[9px] text-text-muted">{t("admin.errors.unresolved")}</span>
           </button>
         ))}
       </div>
@@ -254,26 +256,26 @@ export default function AdminErrorsPage() {
       {/* Resolve-with-note modal */}
       {resolveNote && (
         <div className="border border-emerald-400/30 bg-emerald-400/5 p-4 flex flex-col gap-3">
-          <div className="font-mono text-[9px] text-emerald-400 uppercase tracking-widest">Add Resolution Note</div>
+          <div className="font-mono text-[9px] text-emerald-400 uppercase tracking-widest">{t("admin.errors.addResolutionNote")}</div>
           <textarea
             value={resolveNote.text}
             onChange={e => setResolveNote(n => n ? { ...n, text: e.target.value } : n)}
             rows={2}
             className="bg-bg-base border border-bg-border px-3 py-2 font-mono text-xs text-text-primary focus:outline-none focus:border-emerald-400/60 resize-none"
-            placeholder="What was done to resolve this? (optional)"
+            placeholder={t("admin.errors.resolutionPlaceholder")}
           />
           <div className="flex gap-2">
             <button
               onClick={() => { void resolve(resolveNote.id, resolveNote.text || undefined); setResolveNote(null); }}
               className="font-mono text-[9px] uppercase tracking-widest px-4 py-1.5 bg-emerald-400/10 border border-emerald-400/30 text-emerald-400 hover:bg-emerald-400/20 transition-colors"
             >
-              Confirm Resolve
+              {t("admin.errors.confirmResolve")}
             </button>
             <button
               onClick={() => setResolveNote(null)}
               className="font-mono text-[9px] uppercase tracking-widest px-4 py-1.5 border border-bg-border text-text-muted hover:text-text-primary transition-colors"
             >
-              Cancel
+              {t("admin.errors.cancel")}
             </button>
           </div>
         </div>
@@ -290,7 +292,7 @@ export default function AdminErrorsPage() {
         <div className="flex flex-col items-center justify-center py-20 gap-3 border border-bg-border bg-bg-card">
           <span className="font-mono text-2xl text-emerald-400">✓</span>
           <p className="font-mono text-[10px] text-text-muted tracking-widest uppercase">
-            {showResolved ? "No logs recorded" : "No active logs"}
+            {showResolved ? t("admin.errors.noLogsRecorded") : t("admin.errors.noLogs")}
           </p>
         </div>
       ) : (
@@ -333,14 +335,14 @@ export default function AdminErrorsPage() {
 
                   <div className="flex items-center gap-2 shrink-0 ml-auto">
                     {err.auto_resolved && (
-                      <span className="font-mono text-[8px] text-violet-400 border border-violet-400/30 px-1.5 py-0.5 tracking-widest">auto</span>
+                      <span className="font-mono text-[8px] text-violet-400 border border-violet-400/30 px-1.5 py-0.5 tracking-widest">{t("admin.errors.auto")}</span>
                     )}
                     {err.stack && (
                       <button
                         onClick={() => setExpanded(expanded === err.id ? null : err.id)}
                         className="font-mono text-[9px] text-text-muted hover:text-cyan-primary tracking-widest uppercase transition-colors"
                       >
-                        {expanded === err.id ? "hide" : "stack"}
+                        {expanded === err.id ? t("admin.errors.hide") : t("admin.errors.stack")}
                       </button>
                     )}
                     {!err.resolved && (
@@ -348,7 +350,7 @@ export default function AdminErrorsPage() {
                         onClick={() => setResolveNote({ id: err.id, text: suggestReason(err) })}
                         className="font-mono text-[9px] text-emerald-400 hover:text-emerald-300 tracking-widest uppercase transition-colors"
                       >
-                        resolve
+                        {t("admin.errors.resolve")}
                       </button>
                     )}
                     {err.resolved && err.resolved_at && (
@@ -363,7 +365,7 @@ export default function AdminErrorsPage() {
                 {err.resolved && err.resolved_reason && (
                   <div className="px-4 pb-2 flex items-start gap-2">
                     <span className="font-mono text-[8px] text-emerald-400 border border-emerald-400/20 px-1.5 py-0.5 shrink-0">
-                      {err.auto_resolved ? "auto-resolved" : "resolved"}
+                      {err.auto_resolved ? t("admin.errors.autoResolved") : t("admin.errors.resolved")}
                     </span>
                     <span className="font-mono text-[9px] text-text-muted italic">{err.resolved_reason}</span>
                   </div>

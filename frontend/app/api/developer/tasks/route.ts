@@ -5,29 +5,10 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { requireDeveloper } from "@/lib/auth/require-developer";
 
 const STATUSES   = ["todo", "in_progress", "done"] as const;
 const PRIORITIES = ["low", "medium", "high"] as const;
-
-async function getDevUser() {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
-  );
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-  const svc = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { cookies: { getAll: () => [], setAll: () => {} } },
-  );
-  const { data: profile } = await svc.from("profiles").select("role").eq("id", user.id).single();
-  if (!profile || !["developer", "admin"].includes(profile.role as string)) return null;
-  return user;
-}
 
 function svc() {
   return createServerClient(
@@ -38,13 +19,13 @@ function svc() {
 }
 
 export async function GET() {
-  const user = await getDevUser();
-  if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const guard = await requireDeveloper();
+  if (guard instanceof NextResponse) return guard;
 
   const { data } = await svc()
     .from("developer_tasks")
-    .select("*")
-    .eq("developer_id", user.id)
+    .select("id, developer_id, assigned_by, title, description, status, priority, due_date, created_at")
+    .eq("developer_id", guard.userId)
     .order("created_at", { ascending: false });
 
   const response = NextResponse.json(data ?? []);
@@ -59,8 +40,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Payload too large" }, { status: 413 });
   }
 
-  const user = await getDevUser();
-  if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const guard = await requireDeveloper();
+  if (guard instanceof NextResponse) return guard;
 
   let body: Record<string, unknown>;
   try {
@@ -78,7 +59,7 @@ export async function POST(req: NextRequest) {
 
   const { data, error } = await svc()
     .from("developer_tasks")
-    .insert({ developer_id: user.id, assigned_by: user.id, title, description, status, priority, due_date })
+    .insert({ developer_id: guard.userId, assigned_by: guard.userId, title, description, status, priority, due_date })
     .select()
     .single();
 

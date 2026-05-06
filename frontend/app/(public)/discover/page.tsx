@@ -7,6 +7,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { Button } from "@/components/ui/Button";
+import { useT } from "@/lib/i18n/context";
 
 // ── Survey definition ─────────────────────────────────────────────────────────
 
@@ -97,8 +98,8 @@ const STEPS: Step[] = [
     section: "The Challenge",
     type: "text",
     question: "Describe your problem in detail.",
-    sub: "The more specific you are, the more accurate your AI recommendation will be. Include what's failing, how often, and what you've already tried.",
-    placeholder: "e.g. Our sales reps forget to follow up with leads after the first call. We lose 3–4 deals a week with no system to track callbacks. We tried using a spreadsheet but nobody updates it consistently...",
+    sub: "The more specific you are, the more accurate your AI recommendation will be.",
+    placeholder: "e.g. Our sales reps forget to follow up with leads after the first call...",
     optional: false,
   },
   {
@@ -159,7 +160,7 @@ const STEPS: Step[] = [
     type: "text",
     question: "Anything else we should know?",
     sub: "Constraints, integrations needed, budget range, a deadline, or a vision for the outcome.",
-    placeholder: "e.g. We need it to integrate with our WhatsApp Business account. Budget is around $5–10K. Must be easy for non-technical managers to use daily...",
+    placeholder: "e.g. We need it to integrate with our WhatsApp Business account...",
     optional: true,
   },
 ];
@@ -167,6 +168,13 @@ const STEPS: Step[] = [
 const SECTIONS = STEPS.map((s) => s.section).filter(
   (sec, idx, arr) => arr.indexOf(sec) === idx
 );
+
+const SECTION_T_KEYS: Record<string, string> = {
+  "Your Business": "companyContext",
+  "The Challenge": "theChallenge",
+  "Goals & Fit":   "goalsSuccess",
+  "Final Details": "finalDetails",
+};
 
 // ── Scale input ───────────────────────────────────────────────────────────────
 
@@ -212,6 +220,7 @@ interface Recommendation {
 }
 
 export default function DiscoverPage() {
+  const t = useT();
   const [step, setStep]       = useState(0);
   const [answers, setAnswers] = useState<Record<string, string | string[] | number>>({});
   const [textVal, setTextVal] = useState("");
@@ -231,6 +240,19 @@ export default function DiscoverPage() {
   const stepsInSection    = STEPS.filter((s) => s.section === currentSection);
   const stepInSection     = stepsInSection.indexOf(current as typeof STEPS[number]) + 1;
 
+  function tQ(id: string, field: string): string {
+    return t(`discover.questions.${id}.${field}`);
+  }
+
+  function tOpt(id: string, value: string, field?: string): string {
+    return t(`discover.questions.${id}.options.${value}${field ? `.${field}` : ""}`);
+  }
+
+  function tSection(sectionName: string): string {
+    const key = SECTION_T_KEYS[sectionName];
+    return key ? t(`discover.sections.${key}`) : sectionName;
+  }
+
   function advance(answer: string | string[] | number) {
     const next = { ...answers, [current.id]: answer };
     setAnswers(next);
@@ -242,7 +264,6 @@ export default function DiscoverPage() {
       setStep(step + 1);
     } else {
       setDone(true);
-      // Fire recommendation request
       const finalAnswers = next;
       setRecsLoading(true);
       fetch("/api/discover", {
@@ -329,12 +350,12 @@ export default function DiscoverPage() {
             {/* Header */}
             <div className="flex flex-col gap-3">
               <div className="font-mono text-4xl text-cyan-primary">✓</div>
-              <BracketLabel variant="cyan">Discovery Complete</BracketLabel>
+              <BracketLabel variant="cyan">{t("discover.done.badge")}</BracketLabel>
               <h1 className="font-display text-3xl font-black text-text-primary leading-tight">
-                Your AI Recommendations
+                {t("discover.done.headline")}
               </h1>
               <p className="font-body text-sm text-text-secondary leading-relaxed">
-                Based on your answers, our AI has ranked the most relevant solutions for your business.
+                {t("discover.done.sub")}
               </p>
             </div>
 
@@ -345,7 +366,7 @@ export default function DiscoverPage() {
                   <div key={i} className="h-28 border border-bg-border bg-bg-card animate-pulse" />
                 ))}
                 <p className="font-mono text-[10px] text-text-muted text-center tracking-widest">
-                  Analysing your responses…
+                  {t("discover.done.analysing")}
                 </p>
               </div>
             ) : recs.length > 0 ? (
@@ -381,7 +402,7 @@ export default function DiscoverPage() {
                         onClick={() => sendFeedback(rec.solution_slug, "view_solution", i)}
                       >
                         <span className="font-mono text-[10px] text-cyan-primary hover:text-cyan-primary/80 tracking-widest uppercase transition-colors">
-                          View Solution →
+                          {t("discover.done.viewSolution")}
                         </span>
                       </Link>
                     </div>
@@ -391,12 +412,11 @@ export default function DiscoverPage() {
             ) : (
               <div className="p-6 border border-bg-border bg-bg-card flex flex-col gap-3">
                 <span className="font-mono text-[10px] text-text-muted tracking-widest uppercase">
-                  {total} questions answered · {SECTIONS.length} sections covered
+                  {total} {t("discover.done.questionsAnswered")} · {SECTIONS.length} {t("discover.done.sectionsCovered")}
                 </span>
                 <div className="h-px w-full bg-cyan-primary/30" />
                 <p className="font-body text-xs text-text-secondary">
-                  Our team will review your responses and prepare a personalised solution
-                  roadmap within one business day.
+                  {t("discover.done.bodyText")}
                 </p>
               </div>
             )}
@@ -406,10 +426,10 @@ export default function DiscoverPage() {
                 href="/book-demo"
                 onClick={() => recs[0] && sendFeedback(recs[0].solution_slug, "book_demo", 0)}
               >
-                <Button variant="filled" size="md">Book Discovery Call →</Button>
+                <Button variant="filled" size="md">{t("discover.done.bookCall")}</Button>
               </Link>
               <Link href="/solutions">
-                <Button variant="outlined" size="md">Browse All Solutions</Button>
+                <Button variant="outlined" size="md">{t("discover.done.browseSolutions")}</Button>
               </Link>
             </div>
           </motion.div>
@@ -439,7 +459,7 @@ export default function DiscoverPage() {
           {/* ── Left sidebar — sections ────────────────────────────────────── */}
           <aside className="hidden lg:flex flex-col gap-2 pt-2">
             <div className="mb-4">
-              <BracketLabel variant="cyan">AI Discovery</BracketLabel>
+              <BracketLabel variant="cyan">{t("discover.badge")}</BracketLabel>
             </div>
             {SECTIONS.map((section, idx) => {
               const isActive   = section === currentSection;
@@ -469,7 +489,7 @@ export default function DiscoverPage() {
                       className="font-mono text-[10px] tracking-widest uppercase"
                       style={{ color: isActive ? "#00d4d0" : isDone ? "#00d4d0" : "#6b7280" }}
                     >
-                      {section}
+                      {tSection(section)}
                     </span>
                     {isActive && (
                       <span className="font-mono text-[9px] text-text-muted">
@@ -483,13 +503,13 @@ export default function DiscoverPage() {
 
             <div className="mt-auto pt-8 flex flex-col gap-2 border-t border-bg-border">
               <span className="font-mono text-[10px] text-text-muted tracking-widest uppercase">
-                Progress
+                {t("discover.progress")}
               </span>
               <span className="font-mono text-lg font-black text-cyan-primary tabular-nums">
                 {step + 1} / {total}
               </span>
               <span className="font-mono text-[9px] text-text-muted">
-                ~{Math.ceil((total - step) * 0.5)} min remaining
+                ~{Math.ceil((total - step) * 0.5)} {t("discover.progressRemaining")}
               </span>
             </div>
           </aside>
@@ -499,7 +519,7 @@ export default function DiscoverPage() {
 
             {/* Mobile progress */}
             <div className="lg:hidden flex items-center justify-between font-mono text-[10px] text-text-muted tracking-widest uppercase">
-              <span>{currentSection}</span>
+              <span>{tSection(currentSection)}</span>
               <span>{step + 1} / {total}</span>
             </div>
 
@@ -515,14 +535,14 @@ export default function DiscoverPage() {
                 {/* Question header */}
                 <div className="flex flex-col gap-3">
                   <span className="font-mono text-[10px] text-text-muted tracking-widest uppercase">
-                    Question {step + 1}
+                    {t("discover.questionLabel")} {step + 1}
                   </span>
                   <h2 className="font-display text-[clamp(1.3rem,2.5vw,1.9rem)] font-black text-text-primary leading-snug">
-                    {current.question}
+                    {tQ(current.id, "question")}
                   </h2>
                   {current.sub && (
                     <p className="font-body text-sm text-text-secondary leading-relaxed">
-                      {current.sub}
+                      {tQ(current.id, "sub")}
                     </p>
                   )}
                 </div>
@@ -537,11 +557,17 @@ export default function DiscoverPage() {
                         className="group text-left px-5 py-4 border border-bg-border hover:border-cyan-primary/50 hover:bg-bg-card transition-all duration-200"
                       >
                         <span className="font-body text-sm text-text-secondary group-hover:text-text-primary block leading-snug transition-colors">
-                          {opt.label}
+                          {tOpt(current.id, opt.value, "label") !== `discover.questions.${current.id}.options.${opt.value}.label`
+                            ? tOpt(current.id, opt.value, "label")
+                            : tOpt(current.id, opt.value) !== `discover.questions.${current.id}.options.${opt.value}`
+                            ? tOpt(current.id, opt.value)
+                            : opt.label}
                         </span>
                         {opt.hint && (
                           <span className="font-mono text-[9px] text-text-muted mt-1 block">
-                            {opt.hint}
+                            {tOpt(current.id, opt.value, "hint") !== `discover.questions.${current.id}.options.${opt.value}.hint`
+                              ? tOpt(current.id, opt.value, "hint")
+                              : opt.hint}
                           </span>
                         )}
                       </button>
@@ -553,7 +579,7 @@ export default function DiscoverPage() {
                 {current.type === "multi" && (
                   <div className="flex flex-col gap-4">
                     <p className="font-mono text-[10px] text-text-muted tracking-widest uppercase">
-                      Select up to {(current as Extract<Step, { type: "multi" }>).max ?? "all that apply"}
+                      {t("discover.selectUpTo")} {(current as Extract<Step, { type: "multi" }>).max ?? "all that apply"}
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {(current as Extract<Step, { type: "multi" }>).options.map((opt) => {
@@ -569,7 +595,13 @@ export default function DiscoverPage() {
                                 : { borderColor: "#1a1a2e", color: "#9ca3af" }
                             }
                           >
-                            <span className="font-body text-sm leading-snug block">{opt.label}</span>
+                            <span className="font-body text-sm leading-snug block">
+                              {tOpt(current.id, opt.value, "label") !== `discover.questions.${current.id}.options.${opt.value}.label`
+                                ? tOpt(current.id, opt.value, "label")
+                                : tOpt(current.id, opt.value) !== `discover.questions.${current.id}.options.${opt.value}`
+                                ? tOpt(current.id, opt.value)
+                                : opt.label}
+                            </span>
                           </button>
                         );
                       })}
@@ -581,7 +613,7 @@ export default function DiscoverPage() {
                         onClick={() => advance(multiSel)}
                         disabled={multiSel.length === 0}
                       >
-                        Continue →
+                        {t("discover.continue")}
                       </Button>
                     </div>
                   </div>
@@ -593,7 +625,7 @@ export default function DiscoverPage() {
                     <textarea
                       value={textVal}
                       onChange={(e) => setTextVal(e.target.value.slice(0, 600))}
-                      placeholder={(current as Extract<Step, { type: "text" }>).placeholder}
+                      placeholder={tQ(current.id, "placeholder")}
                       rows={5}
                       className="w-full bg-bg-card border border-bg-border focus:border-cyan-primary/50 outline-none resize-none px-5 py-4 font-body text-sm text-text-primary placeholder:text-text-muted leading-relaxed transition-colors duration-200"
                     />
@@ -605,7 +637,7 @@ export default function DiscoverPage() {
                             onClick={() => advance("(skipped)")}
                             className="font-mono text-[10px] text-text-muted hover:text-text-primary tracking-widest uppercase transition-colors"
                           >
-                            Skip
+                            {t("discover.skip")}
                           </button>
                         )}
                         <Button
@@ -614,7 +646,7 @@ export default function DiscoverPage() {
                           onClick={() => advance(textVal.trim() || "(skipped)")}
                           disabled={!(current as Extract<Step, { type: "text" }>).optional && !textVal.trim()}
                         >
-                          {step === total - 1 ? "Complete →" : "Continue →"}
+                          {step === total - 1 ? t("discover.complete") : t("discover.continue")}
                         </Button>
                       </div>
                     </div>
@@ -625,14 +657,14 @@ export default function DiscoverPage() {
                 {current.type === "scale" && (
                   <div className="flex flex-col gap-6">
                     <ScaleInput
-                      low={(current as Extract<Step, { type: "scale" }>).low}
-                      high={(current as Extract<Step, { type: "scale" }>).high}
+                      low={tQ(current.id, "low")}
+                      high={tQ(current.id, "high")}
                       value={scaleVal}
                       onChange={setScaleVal}
                     />
                     <div className="flex justify-end">
                       <Button variant="filled" size="sm" onClick={() => advance(scaleVal)}>
-                        Continue →
+                        {t("discover.continue")}
                       </Button>
                     </div>
                   </div>
@@ -646,7 +678,7 @@ export default function DiscoverPage() {
                 onClick={goBack}
                 className="self-start font-mono text-[10px] text-text-muted hover:text-text-primary tracking-widest uppercase transition-colors"
               >
-                ← Back
+                {t("discover.back")}
               </button>
             )}
           </div>

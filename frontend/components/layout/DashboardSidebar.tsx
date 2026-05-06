@@ -1,31 +1,33 @@
 "use client";
-import { createClient } from "@/lib/supabase/client";
 
+import { createClient } from "@/lib/supabase/client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useT } from "@/lib/i18n";
 import { BracketLabel } from "@/components/ui/BracketLabel";
-// signOut moved to Profile page — sidebar only shows navigation
-
-const NAV = [
-  { label: "Overview",          href: "/dashboard",           icon: "◈" },
-  { label: "Solutions & Work",  href: "/dashboard/solutions", icon: "◇" },
-  { label: "My Tasks",          href: "/dashboard/tasks",     icon: "◻" },
-  { label: "Billing",           href: "/dashboard/billing",   icon: "◎" },
-  { label: "Chat",              href: "/dashboard/chat",      icon: "◑", badge: "chat" },
-  { label: "Referrals",         href: "/dashboard/referrals", icon: "◐" },
-  { label: "Profile",           href: "/dashboard/profile",   icon: "◌" },
-];
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { NotificationBell } from "@/components/ui/NotificationBell";
 
 export function DashboardSidebar() {
   const pathname  = usePathname();
   const { user, role } = useAuth();
-  const [unread,  setUnread]  = useState(0);
-  const [open,    setOpen]    = useState(false);
+  const t         = useT();
+  const [unread, setUnread] = useState(0);
+  const [open,   setOpen]   = useState(false);
 
-  // Fetch unread notification count
+  const NAV = [
+    { label: t("dashboard.nav.overview"),  href: "/dashboard",           icon: "◈" },
+    { label: t("dashboard.nav.solutions"), href: "/dashboard/solutions", icon: "◇" },
+    { label: t("dashboard.nav.tasks"),     href: "/dashboard/tasks",     icon: "◻" },
+    { label: t("dashboard.nav.billing"),   href: "/dashboard/billing",   icon: "◎" },
+    { label: t("dashboard.nav.chat"),      href: "/dashboard/chat",      icon: "◑", badge: "chat" },
+    { label: t("dashboard.nav.referrals"), href: "/dashboard/referrals", icon: "◐" },
+    { label: t("dashboard.nav.profile"),   href: "/dashboard/profile",   icon: "◌" },
+  ];
+
   useEffect(() => {
     if (!user) return;
     const supabase = createClient();
@@ -36,7 +38,6 @@ export function DashboardSidebar() {
       .eq("is_read", false)
       .then(({ count }) => setUnread(count ?? 0));
 
-    // Realtime: update badge when new notifications arrive
     const channel = supabase
       .channel(`notif_badge:${user.id}`)
       .on(
@@ -49,14 +50,10 @@ export function DashboardSidebar() {
     return () => { void supabase.removeChannel(channel); };
   }, [user]);
 
-  // Close mobile menu on any navigation
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+  useEffect(() => { setOpen(false); }, [pathname]);
 
   const sidebarContent = (
     <>
-      {/* Logo */}
       <div className="h-16 flex items-center px-6 border-b border-bg-border">
         <Link
           href="/"
@@ -66,10 +63,9 @@ export function DashboardSidebar() {
         </Link>
       </div>
 
-      {/* Nav */}
       <nav className="flex-1 py-6 flex flex-col gap-1 px-3">
         {NAV.map(({ label, href, icon, badge }) => {
-          const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
+          const active    = pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
           const showBadge = badge === "chat" && unread > 0;
           return (
             <Link
@@ -94,11 +90,19 @@ export function DashboardSidebar() {
         })}
       </nav>
 
-      {/* User */}
       <div className="border-t border-bg-border p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-[9px] text-text-muted tracking-widest uppercase">Theme</span>
+          <div className="flex items-center gap-1.5">
+            <NotificationBell />
+            <ThemeToggle />
+          </div>
+        </div>
         {user && (
           <div className="flex flex-col gap-1">
-            <BracketLabel variant="default" className="text-[9px]">{role ? role.charAt(0).toUpperCase() + role.slice(1) : "Client"}</BracketLabel>
+            <BracketLabel variant="default" className="text-[9px]">
+              {role ? role.charAt(0).toUpperCase() + role.slice(1) : "Client"}
+            </BracketLabel>
             <span className="font-mono text-[10px] text-text-muted truncate tracking-wide">
               {user.email}
             </span>
@@ -108,7 +112,7 @@ export function DashboardSidebar() {
           href="/"
           className="font-mono text-[10px] tracking-widest uppercase text-text-muted hover:text-text-primary transition-colors flex items-center gap-1.5"
         >
-          ← Back to Site
+          {t("common.backToSite")}
         </Link>
       </div>
     </>
@@ -116,7 +120,6 @@ export function DashboardSidebar() {
 
   return (
     <>
-      {/* Mobile hamburger button */}
       <button
         onClick={() => setOpen(true)}
         className="md:hidden fixed top-3 left-3 z-50 min-h-[44px] min-w-[44px] flex items-center justify-center bg-bg-surface border border-bg-border"
@@ -129,7 +132,6 @@ export function DashboardSidebar() {
         </svg>
       </button>
 
-      {/* Mobile overlay */}
       {open && (
         <div
           className="md:hidden fixed inset-0 z-40 bg-bg-base/80 backdrop-blur-sm"
@@ -137,7 +139,6 @@ export function DashboardSidebar() {
         />
       )}
 
-      {/* Mobile drawer */}
       <aside
         className={clsx(
           "md:hidden fixed inset-y-0 left-0 z-50 w-64 bg-bg-surface border-r border-bg-border flex flex-col transition-transform duration-200",
@@ -147,7 +148,6 @@ export function DashboardSidebar() {
         {sidebarContent}
       </aside>
 
-      {/* Desktop sidebar */}
       <aside className="hidden md:flex w-56 shrink-0 border-r border-bg-border bg-bg-surface flex-col min-h-screen">
         {sidebarContent}
       </aside>

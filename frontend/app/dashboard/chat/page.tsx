@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useT } from "@/lib/i18n";
 import Image from "next/image";
 
 interface Message {
@@ -31,6 +32,7 @@ function timeStr(iso: string) {
 }
 
 function MediaPreview({ url, type, name }: { url: string; type: string; name?: string }) {
+  const t = useT();
   if (type === "image") {
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="block mt-1">
@@ -52,7 +54,7 @@ function MediaPreview({ url, type, name }: { url: string; type: string; name?: s
         <path d="M2 2h7l3 3v7H2V2z" strokeLinejoin="round" />
         <path d="M9 2v3h3" strokeLinejoin="round" />
       </svg>
-      <span className="font-mono text-[10px] truncate max-w-[160px]">{name ?? "Download file"}</span>
+      <span className="font-mono text-[10px] truncate max-w-[160px]">{name ?? t("dashboard.chatPage.downloadFile")}</span>
     </a>
   );
 }
@@ -62,6 +64,7 @@ export default function ChatPage() {
   useEffect(() => setMounted(true), []);
 
   const { user } = useAuth();
+  const t = useT();
   const [messages,   setMessages]   = useState<Message[]>([]);
   const [input,      setInput]      = useState("");
   const [sending,    setSending]    = useState(false);
@@ -99,8 +102,6 @@ export default function ChatPage() {
 
   useEffect(() => {
     syncMessages();
-    const id = setInterval(syncMessages, 3000);
-    return () => clearInterval(id);
   }, [syncMessages]);
 
   // ── Realtime: new messages ───────────────────────────────────────────────────
@@ -284,11 +285,11 @@ export default function ChatPage() {
               {developer?.full_name ?? "Your Developer"}
             </div>
             <div className={`font-mono text-[9px] tracking-widest ${devOnline ? "text-green-400" : "text-text-muted"}`}>
-              {devTyping ? "typing..." : devOnline ? "online" : "offline"}
+              {devTyping ? t("dashboard.chatPage.typing") : devOnline ? t("dashboard.chatPage.online") : t("dashboard.chatPage.offline")}
             </div>
           </div>
         </div>
-        <BracketLabel variant="cyan" className="hidden sm:inline-flex">Direct Chat</BracketLabel>
+        <BracketLabel variant="cyan" className="hidden sm:inline-flex">{t("dashboard.chatPage.badge")}</BracketLabel>
       </div>
 
       {/* Messages */}
@@ -300,8 +301,8 @@ export default function ChatPage() {
             </div>
             <p className="font-body text-sm text-text-secondary max-w-xs">
               {developer
-                ? `Chat directly with ${developer.full_name ?? "your developer"}. Share files, ask questions, get updates.`
-                : "No developer assigned yet. An admin will assign a developer to your account soon."}
+                ? `${t("dashboard.chatPage.chatWith")} ${developer.full_name ?? t("dashboard.chatPage.yourDeveloper")}${t("dashboard.chatPage.chatWithPost")}`
+                : t("dashboard.chatPage.noDeveloper")}
             </p>
           </div>
         )}
@@ -354,7 +355,7 @@ export default function ChatPage() {
         {uploading && (
           <div className="flex justify-end">
             <div className="bg-cyan-primary/20 border border-cyan-primary/30 px-4 py-2.5 font-mono text-[10px] text-cyan-primary animate-pulse">
-              Uploading...
+              {t("dashboard.chatPage.uploading")}
             </div>
           </div>
         )}
@@ -380,7 +381,7 @@ export default function ChatPage() {
           onClick={() => fileRef.current?.click()}
           disabled={uploading}
           className="min-h-[44px] min-w-[44px] flex items-center justify-center text-text-muted hover:text-text-primary transition-colors disabled:opacity-40"
-          title="Attach file"
+          title={t("dashboard.chatPage.attachFile")}
         >
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d="M15 8.5L8 15.5a4.5 4.5 0 01-6.36-6.36L8.5 2.3a3 3 0 014.24 4.24L6.22 13.06a1.5 1.5 0 01-2.12-2.12L10 5" strokeLinecap="round" strokeLinejoin="round" />
@@ -396,7 +397,7 @@ export default function ChatPage() {
               void send();
             }
           }}
-          placeholder={developer ? `Message ${developer.full_name ?? "your developer"}...` : "Send a message..."}
+          placeholder={developer ? `${t("dashboard.chatPage.messagePre")} ${developer.full_name ?? t("dashboard.chatPage.yourDeveloper")}...` : t("dashboard.chatPage.sendPlaceholder")}
           className="flex-1 min-w-0 bg-bg-card border border-bg-border focus:border-cyan-primary/60 outline-none px-4 py-2.5 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted transition-colors duration-200"
         />
         <button

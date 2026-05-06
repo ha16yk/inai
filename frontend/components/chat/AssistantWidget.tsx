@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useT } from "@/lib/i18n";
 
 interface Msg {
   id: string;
@@ -12,7 +13,6 @@ interface Msg {
   content: string;
 }
 
-/* Parse [label](/path) and https:// links inside a message */
 function renderContent(text: string) {
   const parts: React.ReactNode[] = [];
   const linkRe = /\[([^\]]+)\]\((\/[^\)]*|https?:\/\/[^\)]*)\)/g;
@@ -34,20 +34,6 @@ function renderContent(text: string) {
   return parts;
 }
 
-const QUICK_ACTIONS = [
-  { label: "Browse solutions",      msg: "What AI solutions do you offer?"            },
-  { label: "Get a recommendation",  msg: "Which solution is right for my business?"   },
-  { label: "How much does it cost?", msg: "What does an AI solution cost?"             },
-  { label: "Book a call",           msg: "How do I book a discovery call?"             },
-];
-
-const GREETING: Msg = {
-  id:      "greeting",
-  role:    "assistant",
-  content: "Hi! I'm InAI Assistant — your guide to finding the right AI solution. I can help you explore what we offer, find the right fit for your business, or answer any questions. What can I help you with?",
-};
-
-/* ── Pages where the widget should NOT appear ── */
 const HIDDEN_PATHS = ["/admin", "/developer", "/dashboard", "/auth"];
 
 function generateSessionToken() {
@@ -55,21 +41,37 @@ function generateSessionToken() {
 }
 
 export function AssistantWidget() {
+  const t                  = useT();
   const pathname           = usePathname();
   const { user }           = useAuth();
   const [open, setOpen]    = useState(false);
-  const [msgs, setMsgs]    = useState<Msg[]>([GREETING]);
+  const [msgs, setMsgs]    = useState<Msg[]>([]);
   const [input, setInput]  = useState("");
   const [busy, setBusy]    = useState(false);
   const [unread, setUnread] = useState(0);
   const bottomRef          = useRef<HTMLDivElement>(null);
   const inputRef           = useRef<HTMLInputElement>(null);
   const sessionToken       = useRef(generateSessionToken());
+  const initialised        = useRef(false);
 
-  /* Hide on app routes or when user is logged in (ChatWidget handles authenticated users) */
   const hidden = !!user || HIDDEN_PATHS.some((p) => pathname.startsWith(p));
 
-  /* Scroll to bottom on new messages */
+  // Build greeting from translations (must be inside component for t() to work)
+  useEffect(() => {
+    if (!initialised.current) {
+      initialised.current = true;
+      setMsgs([{ id: "greeting", role: "assistant", content: t("chat.assistant.greeting") }]);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const QUICK_ACTIONS = [
+    { label: t("chat.assistant.actions.browse"),    msg: "What AI solutions do you offer?"          },
+    { label: t("chat.assistant.actions.recommend"), msg: "Which solution is right for my business?" },
+    { label: t("chat.assistant.actions.cost"),      msg: "What does an AI solution cost?"           },
+    { label: t("chat.assistant.actions.book"),      msg: "How do I book a discovery call?"          },
+  ];
+
   useEffect(() => {
     if (open) {
       bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -77,7 +79,6 @@ export function AssistantWidget() {
     }
   }, [msgs, open]);
 
-  /* Focus input when opened */
   useEffect(() => {
     if (open) setTimeout(() => inputRef.current?.focus(), 150);
   }, [open]);
@@ -91,9 +92,9 @@ export function AssistantWidget() {
     const userMsg: Msg = { id: `u-${Date.now()}`, role: "user", content };
     setMsgs((prev) => [...prev, userMsg]);
 
-    /* Build message history for API */
     const history = [...msgs, userMsg]
       .filter((m) => m.id !== "greeting")
+      .slice(-20)
       .map((m) => ({ role: m.role, content: m.content }));
 
     try {
@@ -103,8 +104,8 @@ export function AssistantWidget() {
         body:    JSON.stringify({ messages: history, session_token: sessionToken.current }),
       });
 
-      const data = await res.json() as { reply?: string };
-      const reply = data.reply ?? "Sorry, something went wrong. Please try again.";
+      const data = await res.json() as { reply?: string; error?: string };
+      const reply = data.reply ?? data.error ?? t("chat.assistant.errorConnect");
 
       const assistantMsg: Msg = { id: `a-${Date.now()}`, role: "assistant", content: reply };
       setMsgs((prev) => [...prev, assistantMsg]);
@@ -113,7 +114,7 @@ export function AssistantWidget() {
       setMsgs((prev) => [...prev, {
         id: `err-${Date.now()}`,
         role: "assistant",
-        content: "I couldn't connect right now. Please try again or email us at hello@inai.am.",
+        content: t("chat.assistant.errorConnect"),
       }]);
     } finally {
       setBusy(false);
@@ -127,11 +128,10 @@ export function AssistantWidget() {
 
   if (hidden) return null;
 
-  const isNew = msgs.length === 1; /* Only greeting shown */
+  const isNew = msgs.length <= 1;
 
   return (
     <>
-      {/* ── Chat panel ── */}
       <AnimatePresence>
         {open && (
           <motion.div
@@ -145,24 +145,22 @@ export function AssistantWidget() {
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-bg-border bg-bg-surface shrink-0">
               <div className="flex items-center gap-3">
-                {/* Avatar */}
-                <div className="w-8 h-8 flex items-center justify-center border border-cyan-primary/40 bg-cyan-primary/10"
-                  style={{ fontFamily: "monospace" }}>
+                <div className="w-8 h-8 flex items-center justify-center border border-cyan-primary/40 bg-cyan-primary/10" style={{ fontFamily: "monospace" }}>
                   <span className="text-[10px] font-black text-cyan-primary">AI</span>
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-mono text-[10px] text-text-primary tracking-widest">InAI Assistant</span>
+                  <span className="font-mono text-[10px] text-text-primary tracking-widest">{t("chat.assistant.title")}</span>
                   <div className="flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    <span className="font-mono text-[8px] text-emerald-400 tracking-widest">Online · Powered by Gemini</span>
+                    <span className="font-mono text-[8px] text-emerald-400 tracking-widest">{t("chat.assistant.online")}</span>
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 {msgs.length > 1 && (
-                  <button onClick={() => setMsgs([GREETING])}
+                  <button onClick={() => setMsgs([{ id: "greeting", role: "assistant", content: t("chat.assistant.greeting") }])}
                     className="font-mono text-[7px] text-text-muted hover:text-text-primary tracking-widest uppercase transition-colors px-1.5 py-0.5 border border-bg-border hover:border-bg-border/80">
-                    New chat
+                    {t("chat.assistant.newChat")}
                   </button>
                 )}
                 <button onClick={() => setOpen(false)}
@@ -193,7 +191,7 @@ export function AssistantWidget() {
                     >
                       {m.role === "assistant" && (
                         <span className="font-mono text-[7px] text-cyan-primary block mb-1.5 tracking-widest uppercase">
-                          InAI Assistant
+                          {t("chat.assistant.title")}
                         </span>
                       )}
                       <span className="leading-relaxed">{renderContent(m.content)}</span>
@@ -202,7 +200,6 @@ export function AssistantWidget() {
                 ))}
               </AnimatePresence>
 
-              {/* Typing indicator */}
               {busy && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-start">
                   <div className="px-3.5 py-2.5" style={{ background: "#0d0d18", border: "1px solid #1a1a2e" }}>
@@ -221,7 +218,7 @@ export function AssistantWidget() {
               <div ref={bottomRef} />
             </div>
 
-            {/* Quick actions — only shown on fresh chat */}
+            {/* Quick actions */}
             {isNew && (
               <div className="px-4 pb-3 flex flex-wrap gap-1.5 shrink-0">
                 {QUICK_ACTIONS.map((q) => (
@@ -237,14 +234,14 @@ export function AssistantWidget() {
               </div>
             )}
 
-            {/* Input bar */}
+            {/* Input */}
             <div className="flex border-t border-bg-border shrink-0">
               <input
                 ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKey}
-                placeholder="Ask me anything about InAI..."
+                placeholder={t("chat.assistant.placeholder")}
                 disabled={busy}
                 className="flex-1 bg-bg-surface px-4 py-3 font-body text-sm text-text-primary placeholder:text-text-muted outline-none disabled:opacity-60"
               />
@@ -262,32 +259,28 @@ export function AssistantWidget() {
         )}
       </AnimatePresence>
 
-      {/* ── FAB button ── */}
+      {/* FAB */}
       <button
         onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-5 right-5 z-50 w-13 h-13 flex items-center justify-center transition-all duration-200 shadow-xl"
+        className="fixed bottom-5 right-5 z-50 flex items-center justify-center transition-all duration-200 shadow-xl"
         style={{
           width: 52, height: 52,
-          background:   open ? "#0d0d18" : "#00d4d0",
-          border:       "1px solid",
-          borderColor:  open ? "#1a1a2e" : "#00d4d0",
-          boxShadow:    open ? "none" : "0 0 20px #00d4d040",
+          background:  open ? "#0d0d18" : "#00d4d0",
+          border:      "1px solid",
+          borderColor: open ? "#1a1a2e" : "#00d4d0",
+          boxShadow:   open ? "none" : "0 0 20px #00d4d040",
         }}
-        aria-label="Open InAI Assistant"
+        aria-label={t("chat.assistant.openWidget")}
       >
         <AnimatePresence mode="wait" initial={false}>
           {open ? (
             <motion.span key="x"
-              initial={{ rotate: -90, opacity: 0 }}
-              animate={{ rotate: 0,   opacity: 1 }}
-              exit={   { rotate: 90,  opacity: 0 }}
+              initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }}
               transition={{ duration: 0.14 }}
               className="font-mono text-xl text-text-muted leading-none">×</motion.span>
           ) : (
             <motion.span key="icon"
-              initial={{ scale: 0.6, opacity: 0 }}
-              animate={{ scale: 1,   opacity: 1 }}
-              exit={   { scale: 0.6, opacity: 0 }}
+              initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }}
               transition={{ duration: 0.14 }}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
@@ -300,11 +293,9 @@ export function AssistantWidget() {
           )}
         </AnimatePresence>
 
-        {/* Unread badge */}
         {unread > 0 && !open && (
           <motion.span
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
+            initial={{ scale: 0 }} animate={{ scale: 1 }}
             className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 flex items-center justify-center font-mono text-[8px] text-white font-black">
             {unread > 9 ? "9+" : unread}
           </motion.span>

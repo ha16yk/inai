@@ -17,15 +17,16 @@ async function guardAdmin() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  // Check profiles table first (most reliable), fall back to JWT claims
+  // Source of truth: profiles.role only. user_metadata is client-writable
+  // via supabase.auth.updateUser({ data: { role: "admin" } }) so it must
+  // NEVER be trusted for authorization checks.
   const db = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     { cookies: { getAll: () => [], setAll: () => {} } },
   );
   const { data: profile } = await db.from("profiles").select("role").eq("id", user.id).single();
-  const role = profile?.role ?? user.app_metadata?.role ?? user.user_metadata?.role;
-  if (role !== "admin") return null;
+  if (profile?.role !== "admin") return null;
   return user;
 }
 

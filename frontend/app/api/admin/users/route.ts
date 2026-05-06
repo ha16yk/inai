@@ -34,12 +34,11 @@ export async function GET() {
     .eq("id", user.id)
     .single();
 
-  const callerRole =
-    callerProfile?.role ??
-    (user.app_metadata?.role as string | undefined) ??
-    (user.user_metadata?.role as string | undefined);
-
-  if (callerRole !== "admin") {
+  // Source of truth: profiles.role only. user_metadata is client-writable
+  // (supabase.auth.updateUser({ data: { role: "admin" } })) so it must NEVER
+  // be trusted for authorization. app_metadata is server-only but lags
+  // profile changes; profiles.role is the consistent source.
+  if (callerProfile?.role !== "admin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -110,7 +109,7 @@ export async function GET() {
   }
 
   // ── Build response ───────────────────────────────────────────────────────────
-  type ProfileRow = { id: string; role?: string; full_name?: string; referral_code?: string; [k: string]: unknown };
+  type ProfileRow = { id: string; role?: string; full_name?: string; phone?: string | null; referral_code?: string; [k: string]: unknown };
   const users = (allProfiles as ProfileRow[]).map((p) => {
     const auth = authMap[p.id];
     const banned = !!(auth?.banned_until && new Date(auth.banned_until) > new Date());
@@ -118,7 +117,7 @@ export async function GET() {
       id:              p.id,
       email:           auth?.email ?? "",
       full_name:       p.full_name ?? null,
-      company_name:    null,          // column not in this DB
+      phone:           (p.phone as string | null) ?? null,
       role:            p.role ?? "client",
       created_at:      auth?.created_at ?? (p.created_at as string | undefined) ?? "",
       last_sign_in:    auth?.last_sign_in_at ?? null,

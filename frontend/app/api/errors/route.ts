@@ -54,18 +54,7 @@ export async function GET() {
 }
 
 // Layer 14 — Rate limit error reports to prevent log flooding / DoS.
-const _errorRateLimits = new Map<string, { count: number; resetAt: number }>();
-function errorReportRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const rec = _errorRateLimits.get(ip);
-  if (!rec || now > rec.resetAt) {
-    _errorRateLimits.set(ip, { count: 1, resetAt: now + 60_000 });
-    return false;
-  }
-  if (rec.count >= 20) return true; // 20 error reports per minute per IP
-  rec.count += 1;
-  return false;
-}
+import { ratelimit } from "@/lib/rate-limit";
 
 // POST — called by ErrorBoundary / frontend, no auth required
 export async function POST(req: NextRequest) {
@@ -77,7 +66,7 @@ export async function POST(req: NextRequest) {
 
   // Layer 14 — Rate limit
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  if (errorReportRateLimited(ip)) {
+  if (!(await ratelimit("errors", ip, { limit: 20, windowSec: 60 }))) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
 

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useT } from "@/lib/i18n";
 
 interface Invoice {
   id: string;
@@ -30,6 +31,7 @@ export default function PayInvoicePage() {
   const { id } = useParams<{ id: string }>();
   const router  = useRouter();
   const { user } = useAuth();
+  const t = useT();
 
   const [invoice,  setInvoice]  = useState<Invoice | null>(null);
   const [loading,  setLoading]  = useState(true);
@@ -77,7 +79,7 @@ export default function PayInvoicePage() {
         .upload(path, file, { upsert: true });
 
       if (uploadErr) {
-        setError("Upload failed. Please try again.");
+        setError(t("dashboard.payPage.uploadFailed"));
         setUploading(false);
         return;
       }
@@ -96,10 +98,10 @@ export default function PayInvoicePage() {
         setDone(true);
       } else {
         const d = await res.json() as { detail?: string };
-        setError(d.detail ?? "Submission failed. Please try again.");
+        setError(d.detail ?? t("dashboard.payPage.submissionFailed"));
       }
     } catch {
-      setError("Network error. Please try again.");
+      setError(t("dashboard.payPage.networkError"));
     } finally {
       setUploading(false);
     }
@@ -116,9 +118,9 @@ export default function PayInvoicePage() {
   if (notFound || !invoice) {
     return (
       <div className="p-4 md:p-8 max-w-2xl mx-auto flex flex-col gap-4 pt-16">
-        <p className="font-mono text-sm text-text-muted">Invoice not found or you don&apos;t have access to it.</p>
+        <p className="font-mono text-sm text-text-muted">{t("dashboard.payPage.notFound")}</p>
         <Link href="/dashboard/billing" className="font-mono text-[10px] text-cyan-primary tracking-widest uppercase hover:underline">
-          ← Back to invoices
+          {t("dashboard.payPage.backToInvoices")}
         </Link>
       </div>
     );
@@ -133,15 +135,15 @@ export default function PayInvoicePage() {
         <div className="size-16 rounded-full bg-cyan-primary/10 border border-cyan-primary flex items-center justify-center">
           <span className="text-cyan-primary text-2xl">✓</span>
         </div>
-        <BracketLabel variant="cyan">Proof Submitted</BracketLabel>
+        <BracketLabel variant="cyan">{t("dashboard.payPage.proofSubmitted")}</BracketLabel>
         <h1 className="font-display text-xl md:text-2xl font-black text-text-primary text-center">
-          We&apos;ll confirm your payment within 1 business day
+          {t("dashboard.payPage.confirmTitle")}
         </h1>
         <p className="font-body text-sm text-text-secondary text-center max-w-sm">
-          Your payment proof has been received. Our team will review it and mark your invoice as paid.
+          {t("dashboard.payPage.confirmBody")}
         </p>
         <Link href="/dashboard/billing" className="font-mono text-[10px] text-cyan-primary tracking-widest uppercase hover:underline min-h-[36px] px-2 flex items-center">
-          ← Back to invoices
+          {t("dashboard.payPage.backToInvoices")}
         </Link>
       </div>
     );
@@ -151,24 +153,24 @@ export default function PayInvoicePage() {
     <div className="p-4 md:p-8 max-w-2xl mx-auto">
       {/* Back */}
       <Link href="/dashboard/billing" className="font-mono text-[10px] text-text-muted hover:text-cyan-primary tracking-widest uppercase transition-colors inline-block mb-8 min-h-[36px] px-2 -ml-2 leading-[36px]">
-        ← Back to invoices
+        {t("dashboard.payPage.backToInvoices")}
       </Link>
 
       {/* Invoice summary */}
       <div className="mb-8 flex flex-col gap-2">
-        <BracketLabel variant="default">Payment</BracketLabel>
+        <BracketLabel variant="default">{t("dashboard.payPage.badge")}</BracketLabel>
         <h1 className="font-display text-2xl md:text-3xl font-black text-text-primary tracking-tight">
-          Pay Invoice
+          {t("dashboard.payPage.heading")}
         </h1>
       </div>
 
       <div className="p-4 md:p-5 bg-bg-card border border-bg-border mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <span className="font-mono text-[10px] text-text-muted tracking-widest uppercase">Invoice Period</span>
+          <span className="font-mono text-[10px] text-text-muted tracking-widest uppercase">{t("dashboard.payPage.invoicePeriod")}</span>
           <span className="font-body text-sm text-text-primary">{period}</span>
         </div>
         <div className="text-left sm:text-right">
-          <span className="font-mono text-[10px] text-text-muted tracking-widest uppercase block">Amount Due</span>
+          <span className="font-mono text-[10px] text-text-muted tracking-widest uppercase block">{t("dashboard.payPage.amountDue")}</span>
           <span className="font-mono text-xl md:text-2xl font-black text-cyan-primary">{amount} AMD</span>
         </div>
       </div>
@@ -177,17 +179,16 @@ export default function PayInvoicePage() {
       {tab === "bank" && (
         <div className="flex flex-col gap-6">
           <p className="font-body text-sm text-text-secondary leading-relaxed">
-            Transfer <strong className="text-text-primary">{amount} AMD</strong> to the account below,
-            then upload your payment confirmation screenshot or PDF.
+            {t("dashboard.payPage.transferPre")} <strong className="text-text-primary">{amount} AMD</strong> {t("dashboard.payPage.transferPost")}
           </p>
 
           <div className="flex flex-col gap-3">
             {[
-              { label: "Bank",        value: BANK.bank    },
-              { label: "Account name",value: BANK.name    },
-              { label: "Account №",  value: BANK.account, copy: true },
-              { label: "IBAN",        value: BANK.iban,    copy: true },
-              { label: "SWIFT / BIC", value: BANK.swift,  copy: true },
+              { label: t("dashboard.payPage.bankLabels.bank"),        value: BANK.bank    },
+              { label: t("dashboard.payPage.bankLabels.accountName"), value: BANK.name    },
+              { label: t("dashboard.payPage.bankLabels.accountNo"),   value: BANK.account, copy: true },
+              { label: t("dashboard.payPage.bankLabels.iban"),        value: BANK.iban,    copy: true },
+              { label: t("dashboard.payPage.bankLabels.swift"),       value: BANK.swift,  copy: true },
             ].map(({ label, value, copy: canCopy }) => (
               <div key={label} className="flex items-center justify-between px-4 py-3 bg-bg-card border border-bg-border gap-3">
                 <div className="flex flex-col gap-0.5 min-w-0 flex-1">
@@ -199,7 +200,7 @@ export default function PayInvoicePage() {
                     onClick={() => copy(value, label)}
                     className="font-mono text-[9px] tracking-widest uppercase text-text-muted hover:text-cyan-primary transition-colors shrink-0 min-h-[36px] px-2"
                   >
-                    {copied === label ? "Copied!" : "Copy"}
+                    {copied === label ? t("dashboard.payPage.copied") : t("dashboard.payPage.copy")}
                   </button>
                 )}
               </div>
@@ -209,7 +210,7 @@ export default function PayInvoicePage() {
           {/* Proof upload */}
           <div className="flex flex-col gap-3 pt-2">
             <span className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
-              Upload Payment Proof
+              {t("dashboard.payPage.uploadProof")}
             </span>
 
             <div
@@ -225,8 +226,8 @@ export default function PayInvoicePage() {
                 </div>
               ) : (
                 <div className="flex flex-col gap-2">
-                  <span className="font-body text-sm text-text-secondary">Drop file here or click to browse</span>
-                  <span className="font-mono text-[10px] text-text-muted">PNG, JPG, or PDF · max 5 MB</span>
+                  <span className="font-body text-sm text-text-secondary">{t("dashboard.payPage.dropFile")}</span>
+                  <span className="font-mono text-[10px] text-text-muted">{t("dashboard.payPage.fileTypes")}</span>
                 </div>
               )}
               <input
@@ -247,7 +248,7 @@ export default function PayInvoicePage() {
               disabled={!file || uploading}
               className="px-6 py-3.5 min-h-[44px] bg-cyan-primary text-bg-base font-mono text-xs font-bold tracking-widest uppercase hover:bg-cyan-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              {uploading ? "Uploading..." : "Submit Proof of Payment →"}
+              {uploading ? t("dashboard.payPage.uploading") : t("dashboard.payPage.submit")}
             </button>
           </div>
         </div>

@@ -1,12 +1,34 @@
 import * as Sentry from "@sentry/nextjs";
 
+const SECRET_QUERY_RE = /([?&])(key|token|api_key|apikey|access_token|password|authorization|jwt|secret)=[^&#]*/gi;
+const SECRET_HEADERS = ["authorization", "cookie", "set-cookie", "x-csrf-token", "x-internal-token"];
+
+function scrub<T>(value: T): T {
+  if (!value || typeof value !== "object") return value;
+  const obj = value as Record<string, unknown>;
+  for (const key of Object.keys(obj)) {
+    if (SECRET_HEADERS.includes(key.toLowerCase())) {
+      obj[key] = "[redacted]";
+    }
+  }
+  return value;
+}
+
 Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   environment: process.env.NODE_ENV,
-  // Capture 10% of transactions for performance monitoring
   tracesSampleRate: 0.1,
-  // Never send PII
   sendDefaultPii: false,
-  // Only enable in production
   enabled: process.env.NODE_ENV === "production",
+  beforeSend(event) {
+    if (event.request) {
+      if (event.request.headers) scrub(event.request.headers);
+      if (event.request.cookies) event.request.cookies = "[redacted]" as unknown as typeof event.request.cookies;
+      if (typeof event.request.url === "string") {
+        event.request.url = event.request.url.replace(SECRET_QUERY_RE, "$1$2=[redacted]");
+      }
+      if (event.request.data) event.request.data = "[redacted]";
+    }
+    return event;
+  },
 });

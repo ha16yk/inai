@@ -57,7 +57,7 @@ export async function PATCH(
   // Capture prior stage to detect transitions
   const { data: prior } = await db
     .from("projects")
-    .select("stage, client_id, title")
+    .select("stage, client_id, solution_name")
     .eq("id", id)
     .maybeSingle();
 
@@ -93,7 +93,7 @@ export async function PATCH(
       client_id: data.client_id,
       type: "stage_change",
       title: `Project moved to ${label}`,
-      body: `"${data.title ?? prior?.title ?? "Your project"}" is now in the ${label.toLowerCase()} stage.`,
+      body: `"${data.solution_name ?? prior?.solution_name ?? "Your project"}" is now in the ${label.toLowerCase()} stage.`,
       action_url: "/dashboard",
       is_read: false,
     });

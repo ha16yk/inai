@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { createClient } from "@/lib/supabase/client";
+import { useT } from "@/lib/i18n";
 
 interface Client {
   id: string;
@@ -24,6 +25,7 @@ function timeAgo(iso: string) {
 }
 
 export default function DeveloperClientsPage() {
+  const t = useT();
   const [clients,  setClients]  = useState<Client[]>([]);
   const [loading,  setLoading]  = useState(true);
   const [search,   setSearch]   = useState("");
@@ -72,19 +74,19 @@ export default function DeveloperClientsPage() {
   return (
     <div className="p-8 max-w-3xl">
       <div className="pt-2 pb-6">
-        <BracketLabel variant="cyan">Clients</BracketLabel>
+        <BracketLabel variant="cyan">{t("developer.clients.badge")}</BracketLabel>
         <div className="flex items-center justify-between mt-2">
           <h1 className="font-display text-3xl font-black text-text-primary tracking-tight">
-            Client Chats
+            {t("developer.clients.heading")}
           </h1>
           {totalUnread > 0 && (
             <span className="font-mono text-[10px] text-orange-400 border border-orange-400/30 px-2 py-1">
-              {totalUnread} unread
+              {totalUnread} {t("developer.clients.unread")}
             </span>
           )}
         </div>
         <p className="font-mono text-[10px] text-text-muted mt-1">
-          {clients.length} assigned · <span className="text-green-400">live updates on</span>
+          {clients.length} {t("developer.clients.assigned")} · <span className="text-green-400">{t("developer.clients.liveUpdates")}</span>
         </p>
       </div>
 
@@ -93,7 +95,7 @@ export default function DeveloperClientsPage() {
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Search clients…"
+          placeholder={t("developer.clients.searchPlaceholder")}
           className="w-full mb-4 bg-bg-card border border-bg-border px-4 py-2.5 font-body text-sm text-text-primary focus:outline-none focus:border-violet-400/60 placeholder:text-text-muted"
         />
       )}
@@ -109,8 +111,8 @@ export default function DeveloperClientsPage() {
           <div className="size-12 rounded-full bg-bg-card border border-bg-border flex items-center justify-center text-xl">◌</div>
           <p className="font-mono text-[10px] text-text-muted">
             {clients.length === 0
-              ? "No clients assigned yet. Admin will assign you soon."
-              : "No clients match your search."}
+              ? t("developer.clients.noClients")
+              : t("developer.clients.noSearch")}
           </p>
         </div>
       ) : (
@@ -123,7 +125,7 @@ export default function DeveloperClientsPage() {
             >
               <div className="relative shrink-0">
                 <div className="size-11 rounded-full bg-violet-400/10 border border-violet-400/30 flex items-center justify-center font-mono text-sm text-violet-400 font-bold">
-                  {(c.full_name ?? c.email)[0].toUpperCase()}
+                  {((c.full_name || c.email || "?")[0]).toUpperCase()}
                 </div>
                 {c.unread > 0 && (
                   <span className="absolute -top-0.5 -right-0.5 size-4 rounded-full bg-orange-400 text-bg-base font-mono text-[8px] font-black flex items-center justify-center">
@@ -145,12 +147,12 @@ export default function DeveloperClientsPage() {
                 )}
                 <div className="flex items-center gap-1 mt-0.5">
                   {c.last_message?.role === "developer" && (
-                    <span className="font-mono text-[9px] text-text-muted">You: </span>
+                    <span className="font-mono text-[9px] text-text-muted">{t("developer.clients.you")}</span>
                   )}
                   <span className={`font-body text-xs truncate ${c.unread > 0 ? "text-text-primary font-medium" : "text-text-muted"}`}>
                     {c.last_message?.media_type
                       ? `[${c.last_message.media_type}]`
-                      : (c.last_message?.content ?? "No messages yet")}
+                      : (c.last_message?.content ?? t("developer.clients.noMessages"))}
                   </span>
                 </div>
               </div>

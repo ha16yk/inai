@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, DM_Sans } from "next/font/google";
+import { JetBrains_Mono, DM_Sans, Noto_Sans_Armenian } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
 import { CustomCursor } from "@/components/ui/CustomCursor";
@@ -9,12 +9,23 @@ import { Tracker } from "@/components/analytics/Tracker";
 import { ErrorBoundary } from "@/components/errors/ErrorBoundary";
 import { AssistantWidget } from "@/components/chat/AssistantWidget";
 import { ChatWidget } from "@/components/chat/ChatWidget";
+import { LanguageProvider } from "@/lib/i18n";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { CsrfBootstrap } from "@/components/providers/CsrfBootstrap";
 
 // Body font — clean, highly readable
 const dmSans = DM_Sans({
   subsets: ["latin"],
   variable: "--font-body",
   display: "swap",
+});
+
+// Armenian script font
+const notoSansArmenian = Noto_Sans_Armenian({
+  subsets: ["armenian"],
+  variable: "--font-armenian",
+  display: "swap",
+  weight: ["400", "500", "600", "700", "800", "900"],
 });
 
 // Mono font — bracket labels, counters, coordinates
@@ -42,11 +53,21 @@ export const metadata: Metadata = {
     siteName: "InAi",
     title: "InAi — AI Solutions for Your Business",
     description: "Browse 79 ready-to-deploy AI solutions. Book a call. Get built.",
+    images: [{ url: "https://inai.am/og-image.png", width: 1200, height: 630, alt: "InAi — AI Solutions" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "InAi — AI Solutions for Your Business",
     description: "Browse 79 ready-to-deploy AI solutions. Book a call. Get built.",
+    images: ["https://inai.am/og-image.png"],
+  },
+  icons: {
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
   robots: {
     index: true,
@@ -66,21 +87,34 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${dmSans.variable} ${jetbrainsMono.variable}`}
+      className={`${dmSans.variable} ${jetbrainsMono.variable} ${notoSansArmenian.variable}`}
       suppressHydrationWarning
     >
+      {/* Anti-FOUC: apply stored theme before first paint */}
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('inai_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="bg-bg-base text-text-primary font-body antialiased overflow-x-hidden">
-        <ToastProvider>
-          <CustomCursor />
-          <Suspense fallback={null}>
-            <Tracker />
-          </Suspense>
-          <ErrorBoundary>
-            <ClientShell>{children}</ClientShell>
-          </ErrorBoundary>
-          <AssistantWidget />
-          <ChatWidget />
-        </ToastProvider>
+        <CsrfBootstrap />
+        <ThemeProvider>
+        <LanguageProvider>
+          <ToastProvider>
+            <CustomCursor />
+            <Suspense fallback={null}>
+              <Tracker />
+            </Suspense>
+            <ErrorBoundary>
+              <ClientShell>{children}</ClientShell>
+            </ErrorBoundary>
+            <AssistantWidget />
+            <ChatWidget />
+          </ToastProvider>
+        </LanguageProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

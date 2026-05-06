@@ -1,0 +1,6 @@
+claude skills/
+graphify-out/
+node_modules/
+.next/
+dist/
+.git/

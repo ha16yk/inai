@@ -6,6 +6,7 @@ import { BracketLabel } from "@/components/ui/BracketLabel";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { apiFetch } from "@/lib/api/client";
+import { useT } from "@/lib/i18n";
 
 interface Project {
   id: string;
@@ -15,16 +16,17 @@ interface Project {
   estimated_completion: string | null;
 }
 
-const STAGES = [
-  { key: "development",   label: "Development",     color: "#60a5fa" },
-  { key: "testing",       label: "Testing & QA",    color: "#facc15" },
-  { key: "client_review", label: "Client Review",   color: "#fb923c" },
-  { key: "live",          label: "Live",             color: "#00d4d0" },
-  { key: "maintenance",   label: "Maintenance",      color: "#a0a0a0" },
-];
-
 export default function ProjectsPage() {
+  const t = useT();
   const { user } = useAuth();
+
+  const STAGES = [
+    { key: "development",   label: t("dashboard.projectStages.development"), color: "#60a5fa" },
+    { key: "testing",       label: t("dashboard.projectStages.testing"),     color: "#facc15" },
+    { key: "client_review", label: t("dashboard.projectStages.client_review"), color: "#fb923c" },
+    { key: "live",          label: t("dashboard.projectStages.live"),        color: "#00d4d0" },
+    { key: "maintenance",   label: t("dashboard.projectStages.maintenance"), color: "#a0a0a0" },
+  ];
   const [projects,  setProjects]  = useState<Project[]>([]);
   const [selected,  setSelected]  = useState<Project | null>(null);
   const [loading,   setLoading]   = useState(true);
@@ -34,12 +36,29 @@ export default function ProjectsPage() {
   useEffect(() => {
     if (!user) return;
     const supabase = createClient();
-    void supabase.from("projects").select("*").eq("client_id", user.id).then(({ data }) => {
+    void supabase.from("projects").select("id, solution_name, stage, stage_description, estimated_completion").eq("client_id", user.id).then(({ data }) => {
       setProjects(data ?? []);
       setLoading(false);
     }, () => {
       setLoading(false);
     });
+
+    // Realtime: reflect stage updates from the developer/admin live
+    const ch = supabase.channel(`client-projects-${user.id}`)
+      .on("postgres_changes" as const,
+        { event: "UPDATE", schema: "public", table: "projects", filter: `client_id=eq.${user.id}` },
+        (payload: { new: Project }) => {
+          setProjects(prev => prev.map(p => p.id === payload.new.id ? { ...p, ...payload.new } : p));
+        },
+      )
+      .on("postgres_changes" as const,
+        { event: "INSERT", schema: "public", table: "projects", filter: `client_id=eq.${user.id}` },
+        (payload: { new: Project }) => {
+          setProjects(prev => prev.some(p => p.id === payload.new.id) ? prev : [...prev, payload.new]);
+        },
+      )
+      .subscribe();
+    return () => { void supabase.removeChannel(ch); };
   }, [user]);
 
   async function handleApproval(projectId: string, approved: boolean) {
@@ -65,9 +84,9 @@ export default function ProjectsPage() {
   return (
     <div className="p-4 md:p-8 max-w-4xl mx-auto">
       <div className="pt-4 pb-8 md:pb-12 flex flex-col gap-2">
-        <BracketLabel variant="default">Client Portal</BracketLabel>
+        <BracketLabel variant="default">{t("dashboard.projects.badge")}</BracketLabel>
         <h1 className="font-display text-2xl md:text-3xl font-black text-text-primary tracking-tight">
-          My Projects
+          {t("dashboard.projects.heading")}
         </h1>
       </div>
 
@@ -78,7 +97,7 @@ export default function ProjectsPage() {
           ))}
         </div>
       ) : projects.length === 0 ? (
-        <p className="font-body text-sm text-text-secondary">No projects yet. Book a demo to get started.</p>
+        <p className="font-body text-sm text-text-secondary">{t("dashboard.projects.noProjects")}</p>
       ) : (
         <div className="flex flex-col gap-4">
           {projects.map((p) => {
@@ -126,7 +145,7 @@ export default function ProjectsPage() {
                     <textarea
                       value={selected?.id === p.id ? feedback : ""}
                       onChange={(e) => { setSelected(p); setFeedback(e.target.value); }}
-                      placeholder="Optional: describe any changes you'd like before approving..."
+                      placeholder={t("dashboard.projects.feedbackPlaceholder")}
                       rows={2}
                       className="bg-bg-base border border-bg-border focus:border-cyan-primary/60 outline-none px-3 py-2 font-body text-base text-text-primary placeholder:text-text-muted transition-colors resize-none w-full"
                     />
@@ -136,14 +155,14 @@ export default function ProjectsPage() {
                         onClick={() => void handleApproval(p.id, true)}
                         disabled={approving}
                       >
-                        {approving ? "..." : "Approve →"}
+                        {approving ? t("dashboard.projects.approving") : t("dashboard.projects.approve")}
                       </Button>
                       <Button
                         variant="outlined" size="sm"
                         onClick={() => { setSelected(p); void handleApproval(p.id, false); }}
                         disabled={approving}
                       >
-                        Request Changes
+                        {t("dashboard.projects.requestChanges")}
                       </Button>
                     </div>
                   </div>
@@ -168,11 +187,11 @@ export default function ProjectsPage() {
             {selected.stage_description && <p className="font-body text-sm text-text-secondary">{selected.stage_description}</p>}
             {selected.estimated_completion && (
               <div className="font-mono text-[10px] text-text-muted tracking-widest">
-                EST. COMPLETION: {new Date(selected.estimated_completion).toLocaleDateString()}
+                {t("dashboard.projects.estCompletion")} {new Date(selected.estimated_completion).toLocaleDateString()}
               </div>
             )}
             <button onClick={() => setSelected(null)} className="font-mono text-xs text-text-muted hover:text-text-primary tracking-widest uppercase min-h-[44px] self-start px-2">
-              Close ×
+              {t("dashboard.projects.close")}
             </button>
           </div>
         </div>

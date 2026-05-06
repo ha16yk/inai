@@ -9,21 +9,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-
-// ── In-process rate limiter (same pattern as middleware) ──────────────────────
-const _store = new Map<string, { count: number; resetAt: number }>();
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const rec = _store.get(ip);
-  if (!rec || now > rec.resetAt) {
-    _store.set(ip, { count: 1, resetAt: now + 60_000 });
-    return false;
-  }
-  if (rec.count >= 120) return true;
-  rec.count++;
-  return false;
-}
+import { ratelimit } from "@/lib/rate-limit";
 
 // ── Browser UA → simple device/browser labels ──────────────────────────────────
 function parseUA(ua: string): { device: "mobile" | "tablet" | "desktop"; browser: string } {
@@ -54,7 +40,7 @@ export async function POST(req: NextRequest) {
     req.headers.get("x-real-ip") ??
     "unknown";
 
-  if (isRateLimited(ip)) {
+  if (!(await ratelimit("track", ip, { limit: 120, windowSec: 60 }))) {
     return NextResponse.json({ ok: false }, { status: 429 });
   }
 

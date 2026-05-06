@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BracketLabel } from "@/components/ui/BracketLabel";
+import { useT } from "@/lib/i18n";
 
 interface AnalyticsData {
   labels:         string[];
@@ -35,6 +36,7 @@ function BarChart({ data, labels, color = "#00d4d0" }: { data: number[]; labels:
 type ChartKey = "revenue" | "leads";
 
 export default function AnalyticsPage() {
+  const t = useT();
   const [data,    setData]    = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState<string | null>(null);
@@ -48,35 +50,35 @@ export default function AnalyticsPage() {
   }, []);
 
   const chartMap: Record<ChartKey, { data: number[]; color: string; unit: string; label: string }> = {
-    revenue: { data: data?.revenue ?? [], color: "#00d4d0", unit: "",  label: "Revenue (AMD)" },
-    leads:   { data: data?.leads   ?? [], color: "#34d399", unit: "",  label: "New Leads" },
+    revenue: { data: data?.revenue ?? [], color: "#00d4d0", unit: "",  label: t("admin.analytics.charts.revenue") },
+    leads:   { data: data?.leads   ?? [], color: "#34d399", unit: "",  label: t("admin.analytics.charts.leads") },
   };
 
   const active = chartMap[activeChart];
 
   const statCards = data ? [
     {
-      label: "MRR (AMD)",
+      label: t("admin.analytics.stats.mrr"),
       value: data.currentMRR.toLocaleString(),
       delta: data.mrrDelta ? `${Number(data.mrrDelta) >= 0 ? "+" : ""}${data.mrrDelta}%` : "—",
       up:    data.mrrDelta ? Number(data.mrrDelta) >= 0 : true,
     },
     {
-      label: "Active Clients",
+      label: t("admin.analytics.stats.activeClients"),
       value: String(data.activeClients),
-      delta: "active assignments",
+      delta: t("admin.analytics.stats.activeAssignments"),
       up: true,
     },
     {
-      label: "API Cost (AMD)",
+      label: t("admin.analytics.stats.apiCost"),
       value: data.apiCostAMD.toLocaleString(),
-      delta: "this month",
+      delta: t("admin.analytics.stats.thisMonth"),
       up: false,
     },
     {
-      label: "Lead Conversion",
+      label: t("admin.analytics.stats.leadConversion"),
       value: `${data.conversionPct}%`,
-      delta: "of all leads",
+      delta: t("admin.analytics.stats.ofAllLeads"),
       up: true,
     },
   ] : [];
@@ -85,18 +87,18 @@ export default function AnalyticsPage() {
     <div className="flex flex-col gap-8 p-4 md:p-8 max-w-6xl">
       {/* Header */}
       <div className="flex flex-col gap-2">
-        <BracketLabel variant="cyan">Analytics</BracketLabel>
+        <BracketLabel variant="cyan">{t("admin.analytics.badge")}</BracketLabel>
         <h1 className="font-display text-2xl font-black text-text-primary tracking-tight">
-          Platform Analytics
+          {t("admin.analytics.heading")}
         </h1>
         <p className="font-mono text-[10px] text-text-muted tracking-widest uppercase">
-          Last 6 months · live data
+          {t("admin.analytics.subtitle")}
         </p>
       </div>
 
       {error && (
         <div className="px-4 py-3 border border-red-500/30 bg-red-500/5 font-mono text-xs text-red-400">
-          Failed to load analytics: {error}
+          {t("admin.analytics.failedToLoad")} {error}
         </div>
       )}
 
@@ -142,7 +144,7 @@ export default function AnalyticsPage() {
 
         {loading ? (
           <div className="h-28 flex items-center justify-center font-mono text-[10px] text-text-muted">
-            Loading…
+            {t("admin.analytics.loading")}
           </div>
         ) : (
           <>
@@ -165,13 +167,13 @@ export default function AnalyticsPage() {
       <div className="border border-bg-border bg-bg-card flex flex-col">
         <div className="px-4 md:px-6 py-4 border-b border-bg-border">
           <span className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
-            Top Published Solutions
+            {t("admin.analytics.topSolutions")}
           </span>
         </div>
         {loading ? (
-          <div className="px-6 py-6 font-mono text-[10px] text-text-muted animate-pulse">Loading…</div>
+          <div className="px-6 py-6 font-mono text-[10px] text-text-muted animate-pulse">{t("admin.analytics.loading")}</div>
         ) : !data?.topSolutions.length ? (
-          <div className="px-6 py-6 font-mono text-[10px] text-text-muted">No published solutions yet.</div>
+          <div className="px-6 py-6 font-mono text-[10px] text-text-muted">{t("admin.analytics.noSolutions")}</div>
         ) : (
           <div className="flex flex-col">
             {data.topSolutions.map(({ name, views }, i) => {
@@ -182,7 +184,7 @@ export default function AnalyticsPage() {
                   <span className="font-mono text-[10px] text-text-muted w-4 tabular-nums">{i + 1}</span>
                   <span className="font-body text-sm text-text-primary flex-1 min-w-[120px]">{name}</span>
                   <span className="font-mono text-xs text-text-secondary tabular-nums sm:w-20 text-right">
-                    {views > 0 ? `${views.toLocaleString()} views` : "No views yet"}
+                    {views > 0 ? `${views.toLocaleString()} ${t("admin.analytics.views")}` : t("admin.analytics.noViews")}
                   </span>
                   <div className="w-20 flex flex-col gap-1 shrink-0">
                     <div className="h-1 bg-bg-border rounded-full overflow-hidden">

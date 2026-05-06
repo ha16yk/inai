@@ -42,19 +42,81 @@ async function getUserFromRequest() {
   return { user, cookieStore };
 }
 
-// Layer 14 — Rate limit: 10 messages / 60 s per user (Anthropic calls are expensive)
-const _chatRateStore = new Map<string, { count: number; resetAt: number }>();
-function isChatRateLimited(userId: string): boolean {
-  const now = Date.now();
-  const rec = _chatRateStore.get(userId);
-  if (!rec || now > rec.resetAt) {
-    _chatRateStore.set(userId, { count: 1, resetAt: now + 60_000 });
-    return false;
+/**
+ * Call OpenRouter with model fallback. Tries each model in turn; if a model
+ * returns a retryable error (429, 5xx, empty body) we move to the next one.
+ * Throws on the last error if every model fails.
+ */
+interface ChatTurn { role: string; content: string }
+
+async function callOpenRouter(messages: ChatTurn[], apiKey: string): Promise<string> {
+  // Stable free models on OpenRouter (verified slugs).
+  // If the first one 404s/400s, we move down the list — only an invalid
+  // API key (401) is treated as fatal and aborts the chain.
+  const models = [
+    "google/gemma-3-27b-it:free",
+    "meta-llama/llama-3.3-70b-instruct:free",
+    "google/gemma-2-9b-it:free",
+    "meta-llama/llama-3.2-3b-instruct:free",
+    "mistralai/mistral-7b-instruct:free",
+    "nousresearch/hermes-3-llama-3.1-405b:free",
+  ];
+
+  const headers = {
+    "Authorization": `Bearer ${apiKey}`,
+    "Content-Type":  "application/json",
+    "HTTP-Referer":  "https://inai.am",
+    "X-Title":       "InAI Assistant",
+  };
+
+  console.log("[chat] Calling OpenRouter, messages count:", messages.length);
+
+  let lastErr: Error | null = null;
+
+  for (const model of models) {
+    try {
+      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model,
+          max_tokens:  600,
+          temperature: 0.8,
+          messages,
+        }),
+      });
+
+      if (!res.ok) {
+        const text = await res.text();
+        const err = Object.assign(new Error(`${model} → ${res.status}: ${text.slice(0, 200)}`), { status: res.status });
+        console.error("[chat/openrouter]", err.message);
+        // 401 = bad API key, no point trying other models
+        if (res.status === 401) throw err;
+        // Anything else (400, 402, 404, 429, 5xx) → try the next model
+        lastErr = err;
+        continue;
+      }
+
+      const data = await res.json() as { choices?: { message?: { content?: string } }[] };
+      const reply = data.choices?.[0]?.message?.content?.trim();
+      if (!reply) {
+        lastErr = new Error(`${model}: empty response`);
+        console.warn("[chat/openrouter]", lastErr.message);
+        continue;
+      }
+      return reply;
+    } catch (err) {
+      lastErr = err as Error;
+      // If it was a 401 we re-throw immediately
+      if ((err as { status?: number })?.status === 401) throw err;
+    }
   }
-  if (rec.count >= 10) return true;
-  rec.count += 1;
-  return false;
+
+  throw lastErr ?? new Error("All OpenRouter models failed");
 }
+
+// Layer 14 — Rate limit: 10 messages / 60 s per user — Upstash sliding window
+import { ratelimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   // Layer 18 — Body size limit (max 8 KB for a chat message)
@@ -67,7 +129,7 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   // Layer 14 — Enforce per-user rate limit before doing any expensive work
-  if (isChatRateLimited(user.id)) {
+  if (!(await ratelimit("chat", user.id, { limit: 10, windowSec: 60 }))) {
     return new NextResponse("Too many requests", {
       status: 429,
       headers: { "Retry-After": "60", "Content-Type": "text/plain" },
@@ -100,76 +162,60 @@ export async function POST(req: NextRequest) {
       content: m.content,
     }));
 
-  // Save the user's message first
+  // Save the user's message first (non-blocking on failure — don't let DB issues break the chat)
   const { error: insertErr } = await db.from("support_messages").insert({
     client_id: user.id,
     role: "client",
     content: message,
   });
-  if (insertErr) return NextResponse.json({ error: "Failed to save message" }, { status: 500 });
+  if (insertErr) console.error("[chat] user message save failed:", insertErr.message);
 
-  // Generate AI response
+  // Build the full message array sent to the model
+  const conversation = [
+    { role: "system", content: SYSTEM_PROMPT },
+    ...historyMessages,
+    { role: "user", content: message },
+  ];
+
+  // Generate AI response — always go through OpenRouter, no canned fallbacks.
+  // The keyword fallback was masking real failures and producing the same
+  // hardcoded reply for similar queries.
   let agentReply: string;
+  const apiKey = process.env.OPENROUTER_API_KEY;
 
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (apiKey) {
-    try {
-      const { default: Anthropic } = await import("@anthropic-ai/sdk");
-      const client = new Anthropic({ apiKey });
-
-      const response = await client.messages.create({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 600,
-        system: SYSTEM_PROMPT,
-        messages: [
-          ...historyMessages,
-          { role: "user", content: message },
-        ],
-      });
-
-      agentReply = response.content
-        .filter((b) => b.type === "text")
-        .map((b) => (b as { type: "text"; text: string }).text)
-        .join("") || "I'm sorry, I couldn't generate a response. Please try again.";
-    } catch {
-      agentReply = "I'm having trouble connecting right now. Please try again in a moment, or reach out to us directly at hello@inai.am";
-    }
-  } else {
-    // Fallback when no API key — smart pattern-based responses
-    agentReply = getFallbackReply(message);
+  if (!apiKey) {
+    console.error("[chat] OPENROUTER_API_KEY is not set");
+    return NextResponse.json(
+      { error: "Chat service is not configured. Please contact hello@inai.am." },
+      { status: 503 },
+    );
   }
 
-  // Save agent reply (non-blocking — still return the reply even if DB write fails)
-  db.from("support_messages").insert({
+  try {
+    agentReply = await callOpenRouter(conversation, apiKey);
+  } catch (err) {
+    const status = (err as { status?: number })?.status ?? 0;
+    const detail = (err as Error)?.message ?? "unknown error";
+    console.error("[chat] OpenRouter failed for user", user.id, "status:", status, "—", detail);
+    if (status === 401) {
+      return NextResponse.json(
+        { error: "Chat service is misconfigured (invalid API key)." },
+        { status: 503 },
+      );
+    }
+    return NextResponse.json(
+      { error: `Chat service is temporarily unavailable. Please try again in a moment.` },
+      { status: 502 },
+    );
+  }
+
+  const { error: replyErr } = await db.from("support_messages").insert({
     client_id: user.id,
     role: "agent",
     content: agentReply,
-  }).then(({ error }) => { if (error) console.error("[chat] agent reply save failed:", error.message); });
+  });
+  if (replyErr) console.error("[chat] agent reply save failed:", replyErr.message);
 
   return NextResponse.json({ reply: agentReply });
 }
 
-function getFallbackReply(message: string): string {
-  const m = message.toLowerCase();
-  if (/price|cost|how much|pricing|quote/.test(m))
-    return "All our solutions are custom-scoped and priced based on your specific requirements. The best way to get an accurate quote is to book a free 30-minute discovery call — we'll send a detailed proposal within 24 hours. Would you like me to arrange that?";
-  if (/project|status|timeline|when|progress|stage/.test(m))
-    return "I can see your project is in progress. For the latest status update I'd recommend checking your dashboard, or I can flag your account manager to send you a detailed update. What specific information do you need?";
-  if (/crm|sales|pipeline|lead/.test(m))
-    return "Our CRM solutions include AI Sales Pipeline, Lead Scoring Engine, and Sales Forecasting — all deployable in 2–4 weeks. The AI Sales Pipeline gives you real-time deal tracking, AI-powered scoring, and automated follow-ups. Which aspect interests you most?";
-  if (/voice|agent|chatbot|bot/.test(m))
-    return "Our AI Agents category includes Voice AI Receptionist, AI Support Agent, and AI Sales Closer. These use real voice AI (powered by Retell AI) and can be live-branded as your own. Typical deployment is 2–3 weeks. Want to book a demo?";
-  if (/invoice|document|automation|workflow/.test(m))
-    return "Our automation solutions can process invoices, classify documents, and route support tickets with 95%+ accuracy. Most clients see ROI within the first month. Would you like specifics on the Invoice Processing or Document Classification solution?";
-  if (/vision|detect|camera|image/.test(m))
-    return "Our Computer Vision solutions cover defect detection, people counting, retail shelf analytics, and safety compliance. They run on your existing cameras. Which industry are you in?";
-  if (/analytic|dashboard|data|report/.test(m))
-    return "Our Analytics & BI solutions give you real-time dashboards, churn prediction, and revenue attribution — all connected to your existing data sources. Setup typically takes 1–2 weeks. What metrics matter most to you?";
-  if (/hello|hi|hey|good|start/.test(m))
-    return "Hello! I'm InAI Assistant. I can help you with project updates, solution recommendations, billing, or any questions about our AI solutions. What can I help you with today?";
-  if (/billing|invoice|payment|charge/.test(m))
-    return "For billing questions, I'll connect you with our accounts team. They typically respond within a few hours. Can you describe the specific issue so I can pass it on with context?";
-  if (/cancel|stop|refund/.test(m))
-    return "I understand. Before escalating, could you tell me what's not working as expected? Many concerns are resolved quickly once our team takes a look. I want to make sure we've exhausted every option first.";
-  return "Thanks for reaching out! I want to make sure I give you the most accurate answer. Could you provide a bit more detail about what you need? I'm here to help with project status, solution recommendations, billing, or any technical questions.";
-}

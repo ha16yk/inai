@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
 
   const { data } = await svc
     .from("support_messages")
-    .select("*")
+    .select("id, client_id, role, content, media_url, media_type, read_at, sender_id, created_at")
     .eq("client_id", clientId)
     .order("created_at", { ascending: true })
     .limit(200);

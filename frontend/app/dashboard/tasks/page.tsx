@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { createClient } from "@/lib/supabase/client";
+import { useT } from "@/lib/i18n";
 
 interface Task {
   id: string;
@@ -49,6 +50,7 @@ function timeAgo(iso: string) {
 }
 
 export default function ClientTasksPage() {
+  const t = useT();
   const [tasks, setTasks]       = useState<Task[]>([]);
   const [loading, setLoading]   = useState(true);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
@@ -155,9 +157,9 @@ export default function ClientTasksPage() {
       {/* Left — task list */}
       <div className={`flex-col flex-1 min-w-0 overflow-hidden ${activeTask ? "hidden md:flex" : "flex"}`}>
         <div className="px-4 md:px-8 pt-6 md:pt-8 pb-4 md:pb-6 border-b border-bg-border shrink-0">
-          <BracketLabel variant="cyan">Client</BracketLabel>
-          <h1 className="font-display text-xl md:text-2xl font-black text-text-primary tracking-tight mt-1">My Tasks</h1>
-          <p className="font-mono text-[10px] text-text-muted mt-1">Track the work being done for you — click a task to chat with the team.</p>
+          <BracketLabel variant="cyan">{t("dashboard.taskPage.badge")}</BracketLabel>
+          <h1 className="font-display text-xl md:text-2xl font-black text-text-primary tracking-tight mt-1">{t("dashboard.taskPage.heading")}</h1>
+          <p className="font-mono text-[10px] text-text-muted mt-1">{t("dashboard.taskPage.subtitle")}</p>
         </div>
 
         {/* Overall progress */}
@@ -170,19 +172,19 @@ export default function ClientTasksPage() {
               />
             </div>
             <span className="font-mono text-[10px] text-text-muted">
-              {doneCount}/{tasks.length} completed · {totalProgress}%
+              {doneCount}/{tasks.length} {t("dashboard.taskPage.completed")} · {totalProgress}%
             </span>
           </div>
         )}
 
         <div className="flex-1 overflow-y-auto px-4 md:px-8 py-4 md:py-6 flex flex-col gap-3">
           {loading && (
-            <div className="font-mono text-xs text-text-muted animate-pulse">Loading...</div>
+            <div className="font-mono text-xs text-text-muted animate-pulse">{t("dashboard.taskPage.loading")}</div>
           )}
           {!loading && tasks.length === 0 && (
             <div className="border border-dashed border-bg-border rounded-sm py-16 text-center">
-              <div className="font-mono text-xs text-text-muted">No tasks assigned yet</div>
-              <div className="font-mono text-[10px] text-text-muted opacity-60 mt-1">Tasks from your team will appear here</div>
+              <div className="font-mono text-xs text-text-muted">{t("dashboard.taskPage.noTasks")}</div>
+              <div className="font-mono text-[10px] text-text-muted opacity-60 mt-1">{t("dashboard.taskPage.noTasksHint")}</div>
             </div>
           )}
           {tasks.map(task => {
@@ -228,7 +230,7 @@ export default function ClientTasksPage() {
                       )}
                       {task.due_date && (
                         <span className="font-mono text-[10px] text-text-muted">
-                          Due {new Date(task.due_date).toLocaleDateString("en-US", { month: "long", day: "numeric" })}
+                          {t("dashboard.taskPage.due")} {new Date(task.due_date).toLocaleDateString("en-US", { month: "long", day: "numeric" })}
                         </span>
                       )}
                     </div>
@@ -241,7 +243,7 @@ export default function ClientTasksPage() {
                 </div>
                 {isActive && (
                   <div className="mt-3 pt-3 border-t border-cyan-primary/20 font-mono text-[10px] text-cyan-primary/70">
-                    → Chat open on the right
+                    {t("dashboard.taskPage.chatOpen")}
                   </div>
                 )}
               </div>
@@ -255,8 +257,8 @@ export default function ClientTasksPage() {
         {!activeTask ? (
           <div className="flex-1 flex items-center justify-center p-6">
             <div className="text-center">
-              <div className="font-mono text-[10px] text-text-muted tracking-widest uppercase mb-1">No task selected</div>
-              <div className="font-mono text-[9px] text-text-muted opacity-60">Click a task to open the chat thread</div>
+              <div className="font-mono text-[10px] text-text-muted tracking-widest uppercase mb-1">{t("dashboard.taskPage.noTaskSelected")}</div>
+              <div className="font-mono text-[9px] text-text-muted opacity-60">{t("dashboard.taskPage.clickToChat")}</div>
             </div>
           </div>
         ) : (
@@ -270,7 +272,7 @@ export default function ClientTasksPage() {
                 ←
               </button>
               <div className="flex-1 min-w-0">
-                <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mb-1">Chat with Team</div>
+                <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mb-1">{t("dashboard.taskPage.chatWithTeam")}</div>
                 <div className="font-body text-sm text-text-primary font-medium leading-snug break-words">{activeTask.title}</div>
                 <div className={`mt-1.5 font-mono text-[10px] ${STATUS_META[activeTask.status].text}`}>
                   {STATUS_META[activeTask.status].label}
@@ -280,20 +282,20 @@ export default function ClientTasksPage() {
 
             <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-2.5">
               {msgsLoading && (
-                <div className="font-mono text-[10px] text-text-muted animate-pulse text-center pt-4">Loading...</div>
+                <div className="font-mono text-[10px] text-text-muted animate-pulse text-center pt-4">{t("dashboard.taskPage.loading")}</div>
               )}
               {!msgsLoading && messages.length === 0 && (
                 <div className="font-mono text-[10px] text-text-muted text-center pt-6 opacity-60 leading-relaxed">
-                  No messages yet.<br />Send a message to your team.
+                  {t("dashboard.taskPage.noMessages")}<br />{t("dashboard.taskPage.sendToTeam")}
                 </div>
               )}
               {messages.map(msg => (
                 <div key={msg.id} className={`flex flex-col gap-0.5 ${msg.sender_role === "client" ? "items-end" : "items-start"}`}>
                   <div className="flex items-center gap-2 px-1">
                     <span className="font-mono text-[9px] text-text-muted">
-                      {msg.sender_role === "client" ? "You"
+                      {msg.sender_role === "client" ? t("dashboard.taskPage.you")
                         : msg.profiles?.full_name
-                        ?? (msg.sender_role === "developer" ? "Developer" : "Team")}
+                        ?? (msg.sender_role === "developer" ? t("dashboard.taskPage.developer") : t("dashboard.taskPage.team"))}
                     </span>
                   </div>
                   <div className={`max-w-[85%] px-3 py-2 rounded-sm font-body text-xs leading-relaxed ${
@@ -315,7 +317,7 @@ export default function ClientTasksPage() {
                   value={msgInput}
                   onChange={e => setMsgInput(e.target.value)}
                   onKeyDown={e => e.key === "Enter" && !e.shiftKey && void sendMessage()}
-                  placeholder="Ask your team anything..."
+                  placeholder={t("dashboard.taskPage.askTeam")}
                   className="flex-1 bg-bg-card border border-bg-border rounded-sm px-3 py-2 font-body text-xs text-text-primary focus:outline-none focus:border-cyan-primary/60 placeholder:text-text-muted"
                 />
                 <button
@@ -323,10 +325,10 @@ export default function ClientTasksPage() {
                   disabled={sending || !msgInput.trim()}
                   className="px-3 py-2 bg-cyan-primary text-bg-base font-mono text-[10px] tracking-widest uppercase hover:bg-cyan-primary/80 transition-colors disabled:opacity-40 rounded-sm"
                 >
-                  Send
+                  {t("dashboard.taskPage.send")}
                 </button>
               </div>
-              <div className="font-mono text-[9px] text-text-muted mt-1.5 opacity-60">Enter to send</div>
+              <div className="font-mono text-[9px] text-text-muted mt-1.5 opacity-60">{t("dashboard.taskPage.enterToSend")}</div>
             </div>
           </>
         )}

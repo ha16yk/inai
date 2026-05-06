@@ -82,43 +82,73 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const next = sanitizeNext(searchParams.get("next"));
 
-  if (code) {
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return cookieStore.getAll();
-          },
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value, options }) => {
-              cookieStore.set(name, value, options);
-            });
-          },
+  if (!code) {
+    console.warn("[auth/callback] no code param — redirecting to signin error");
+    return NextResponse.redirect(`${origin}/auth/signin?error=verification_failed`);
+  }
+
+  const cookieStore = await cookies();
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value, options }) => {
+            cookieStore.set(name, value, options);
+          });
         },
       },
-    );
-    const { error, data } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      // Referral attribution — non-blocking best effort
-      const refCookie = cookieStore.get("inai_ref")?.value;
-      if (refCookie && data.user?.id && data.user?.email) {
-        try {
-          await creditReferral(refCookie, data.user.id, data.user.email);
-        } catch {
-          // Referral crediting must never block sign-in
-        }
-        cookieStore.set("inai_ref", "", { path: "/", maxAge: 0 });
-      }
+    },
+  );
 
-      // Role-based routing always overrides the ?next hint for privileged roles
-      const role = data.user?.app_metadata?.role ?? data.user?.user_metadata?.role;
-      const destination = role === "developer" ? "/developer" : role === "admin" ? "/admin" : next;
-      return NextResponse.redirect(`${origin}${destination}`);
+  const { error, data } = await supabase.auth.exchangeCodeForSession(code);
+
+  if (error) {
+    console.error("[auth/callback] exchangeCodeForSession failed:", error.message);
+    return NextResponse.redirect(`${origin}/auth/signin?error=verification_failed`);
+  }
+
+  // Referral attribution — non-blocking best effort
+  const refCookie = cookieStore.get("inai_ref")?.value;
+  if (refCookie && data.user?.id && data.user?.email) {
+    try {
+      await creditReferral(refCookie, data.user.id, data.user.email);
+    } catch (err) {
+      console.error("[auth/callback] referral crediting failed:", err);
+    }
+    cookieStore.set("inai_ref", "", { path: "/", maxAge: 0 });
+  }
+
+  // Role-based routing: read role from profiles table (not JWT metadata,
+  // which is not populated for email-confirmed sign-ups)
+  let role: string | null = null;
+  if (data.user?.id) {
+    try {
+      const svcClient = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!,
+        { cookies: { getAll: () => [], setAll: () => {} } },
+      );
+      const { data: profile, error: profileErr } = await svcClient
+        .from("profiles")
+        .select("role")
+        .eq("id", data.user.id)
+        .single();
+      if (profileErr) {
+        console.error("[auth/callback] profile role lookup failed:", profileErr.message);
+      } else {
+        role = (profile as { role?: string } | null)?.role ?? null;
+      }
+    } catch (err) {
+      console.error("[auth/callback] profile role lookup threw:", err);
     }
   }
 
-  return NextResponse.redirect(`${origin}/auth/signin?error=verification_failed`);
+  const destination = role === "developer" ? "/developer" : role === "admin" ? "/admin" : next;
+  console.info(`[auth/callback] user=${data.user?.id} role=${role ?? "client"} → ${destination}`);
+  return NextResponse.redirect(`${origin}${destination}`);
 }

@@ -3,6 +3,32 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BracketLabel } from "@/components/ui/BracketLabel";
+import { useT } from "@/lib/i18n";
+
+interface ActivityEvent {
+  id: string;
+  type: "lead" | "stage_change" | "payment" | "assignment" | "message" | "error";
+  title: string;
+  subtitle: string | null;
+  created_at: string;
+}
+
+const ACTIVITY_ICONS: Record<ActivityEvent["type"], string> = {
+  lead:         "◈",
+  stage_change: "▶",
+  payment:      "✓",
+  assignment:   "◉",
+  message:      "◑",
+  error:        "⚠",
+};
+const ACTIVITY_COLORS: Record<ActivityEvent["type"], string> = {
+  lead:         "#00d4d0",
+  stage_change: "#60a5fa",
+  payment:      "#34d399",
+  assignment:   "#a855f7",
+  message:      "#f59e0b",
+  error:        "#f87171",
+};
 
 interface Lead {
   id: string;
@@ -42,26 +68,31 @@ function timeAgo(iso: string) {
 }
 
 export default function AdminDashboard() {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const t = useT();
+  const [data,     setData]     = useState<DashboardData | null>(null);
+  const [error,    setError]    = useState<string | null>(null);
+  const [activity, setActivity] = useState<ActivityEvent[]>([]);
 
   useEffect(() => {
-    fetch("/api/admin/dashboard")
-      .then((r) => r.json())
-      .then((d) => {
-        if (d?.error) { setError(d.error); return; }
-        setData(d as DashboardData);
-      })
-      .catch(() => setError("Failed to load"));
+    Promise.all([
+      fetch("/api/admin/dashboard").then(r => r.json()),
+      fetch("/api/admin/activity").then(r => r.ok ? r.json() as Promise<ActivityEvent[]> : Promise.resolve([])).catch(() => []),
+    ]).then(([d, events]) => {
+      if (d?.error) setError(d.error as string);
+      else setData(d as DashboardData);
+      setActivity(events as ActivityEvent[]);
+    }).catch(() => setError(t("admin.accessDenied")));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const kpis = data
     ? [
-        { label: "Total Leads",    value: data.total_leads,     color: "#00d4d0", href: "/admin/clients" },
-        { label: "New (Unread)",   value: data.new_leads,       color: "#f59e0b", href: "/admin/clients?status=new" },
-        { label: "Converted",      value: data.converted_leads, color: "#34d399", href: "/admin/clients?status=converted" },
-        { label: "Solutions",      value: data.total_solutions, color: "#a855f7", href: "/admin/solutions" },
-        { label: "Active Projects", value: data.total_projects, color: "#60a5fa", href: "/admin/tasks" },
+        { label: t("admin.kpi.totalLeads"),    value: data.total_leads,     color: "#00d4d0", href: "/admin/clients" },
+        { label: t("admin.kpi.newUnread"),     value: data.new_leads,       color: "#f59e0b", href: "/admin/clients?status=new" },
+        { label: t("admin.kpi.converted"),     value: data.converted_leads, color: "#34d399", href: "/admin/clients?status=converted" },
+        { label: t("admin.kpi.clients"),       value: data.total_clients,   color: "#f97316", href: "/admin/developers" },
+        { label: t("admin.kpi.solutions"),     value: data.total_solutions, color: "#a855f7", href: "/admin/solutions" },
+        { label: t("admin.kpi.activeProjects"),value: data.total_projects,  color: "#60a5fa", href: "/admin/tasks" },
       ]
     : [];
 
@@ -69,12 +100,9 @@ export default function AdminDashboard() {
     return (
       <div className="p-8 flex flex-col gap-4">
         <div className="border border-red-500/30 bg-red-500/5 p-6 flex flex-col gap-2 max-w-md">
-          <span className="font-mono text-xs text-red-400 uppercase tracking-widest">Access Denied</span>
+          <span className="font-mono text-xs text-red-400 uppercase tracking-widest">{t("admin.accessDenied")}</span>
           <p className="font-body text-sm text-text-secondary">{error}</p>
-          <p className="font-mono text-[10px] text-text-muted mt-2">
-            Your account needs <span className="text-text-secondary">role = &quot;admin&quot;</span> in the profiles table.
-            Set it in Supabase Studio → Table Editor → profiles.
-          </p>
+          <p className="font-mono text-[10px] text-text-muted mt-2">{t("admin.accessDeniedMsg")}</p>
         </div>
       </div>
     );
@@ -85,9 +113,9 @@ export default function AdminDashboard() {
       {/* Header */}
       <div className="pt-2 flex items-center justify-between">
         <div>
-          <BracketLabel variant="default">Admin</BracketLabel>
+          <BracketLabel variant="default">{t("admin.badge")}</BracketLabel>
           <h1 className="font-display text-3xl font-black text-text-primary tracking-tight mt-2">
-            Platform Overview
+            {t("admin.overview")}
           </h1>
         </div>
         <span className="font-mono text-[10px] text-text-muted tracking-widest uppercase">
@@ -97,13 +125,13 @@ export default function AdminDashboard() {
 
       {/* KPI cards */}
       {!data ? (
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-          {Array.from({ length: 5 }).map((_, i) => (
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
+          {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="h-28 bg-bg-card border border-bg-border animate-pulse" />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
           {kpis.map(({ label, value, color, href }) => (
             <div key={label}>
               <Link
@@ -132,13 +160,13 @@ export default function AdminDashboard() {
         <div className="lg:col-span-2 border border-bg-border bg-bg-card flex flex-col">
           <div className="flex items-center justify-between px-5 py-4 border-b border-bg-border">
             <span className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
-              Recent Leads
+              {t("admin.recentLeads")}
             </span>
             <Link
               href="/admin/clients"
               className="font-mono text-[10px] text-cyan-primary hover:text-text-primary tracking-widest uppercase transition-colors"
             >
-              View all →
+              {t("admin.viewAll")}
             </Link>
           </div>
           <div className="flex flex-col divide-y divide-bg-border/50">
@@ -148,7 +176,7 @@ export default function AdminDashboard() {
               ))
             ) : (data.recent_leads ?? []).length === 0 ? (
               <div className="px-5 py-8 text-center font-mono text-xs text-text-muted">
-                No leads yet. They will appear here after someone submits the demo form.
+                {t("admin.noLeads")}
               </div>
             ) : (
               (data.recent_leads ?? []).map((lead) => (
@@ -187,26 +215,23 @@ export default function AdminDashboard() {
         <div className="border border-bg-border bg-bg-card flex flex-col">
           <div className="px-5 py-4 border-b border-bg-border">
             <span className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
-              Quick Actions
+              {t("admin.quickActions")}
             </span>
           </div>
           <div className="flex flex-col p-3 gap-2">
             {[
-              { label: "View Lead Pipeline",    href: "/admin/clients",   color: "#00d4d0" },
-              { label: "Manage Solutions",       href: "/admin/solutions", color: "#a855f7" },
-              { label: "Open Kanban",            href: "/admin/tasks",     color: "#facc15" },
-              { label: "Analytics",              href: "/admin/analytics", color: "#34d399" },
-              { label: "Public Site",            href: "/",               color: "#6b7280" },
+              { label: t("admin.quickLinks.pipeline"),  href: "/admin/clients",   color: "#00d4d0" },
+              { label: t("admin.quickLinks.solutions"), href: "/admin/solutions", color: "#a855f7" },
+              { label: t("admin.quickLinks.kanban"),    href: "/admin/tasks",     color: "#facc15" },
+              { label: t("admin.quickLinks.analytics"), href: "/admin/analytics", color: "#34d399" },
+              { label: t("admin.quickLinks.publicSite"),href: "/",               color: "#6b7280" },
             ].map(({ label, href, color }) => (
               <Link
                 key={href}
                 href={href}
                 className="flex items-center gap-3 px-3 py-2.5 hover:bg-bg-base transition-colors group rounded-sm"
               >
-                <span
-                  className="size-1.5 rounded-full shrink-0"
-                  style={{ background: color }}
-                />
+                <span className="size-1.5 rounded-full shrink-0" style={{ background: color }} />
                 <span className="font-mono text-xs text-text-secondary group-hover:text-text-primary transition-colors">
                   {label}
                 </span>
@@ -221,7 +246,7 @@ export default function AdminDashboard() {
           {data && (
             <div className="mt-auto p-4 border-t border-bg-border">
               <span className="font-mono text-[9px] tracking-widest text-text-muted uppercase block mb-2">
-                Conversion Rate
+                {t("admin.conversionRate")}
               </span>
               <div className="flex items-center gap-3">
                 <div className="flex-1 h-1.5 bg-bg-border rounded-full overflow-hidden">
@@ -244,6 +269,43 @@ export default function AdminDashboard() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Activity Feed */}
+      <div className="border border-bg-border bg-bg-card flex flex-col">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-bg-border shrink-0">
+          <span className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
+            {t("admin.activityFeed")}
+          </span>
+          <span className="font-mono text-[9px] text-text-muted">{t("admin.live")}</span>
+        </div>
+        {activity.length === 0 ? (
+          <div className="px-5 py-8 text-center font-mono text-xs text-text-muted animate-pulse">
+            {t("admin.loadingActivity")}
+          </div>
+        ) : (
+          <div className="divide-y divide-bg-border/50 max-h-80 overflow-y-auto">
+            {activity.map((ev) => {
+              const diff = Date.now() - new Date(ev.created_at).getTime();
+              const m    = Math.floor(diff / 60000);
+              const ago  = m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`;
+              return (
+                <div key={ev.id} className="flex items-start gap-3 px-5 py-3 hover:bg-bg-base transition-colors">
+                  <span className="font-mono text-[11px] mt-0.5 shrink-0" style={{ color: ACTIVITY_COLORS[ev.type] }}>
+                    {ACTIVITY_ICONS[ev.type]}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-body text-xs text-text-primary truncate">{ev.title}</p>
+                    {ev.subtitle && (
+                      <p className="font-mono text-[9px] text-text-muted truncate mt-0.5">{ev.subtitle}</p>
+                    )}
+                  </div>
+                  <span className="font-mono text-[9px] text-text-muted shrink-0 w-16 text-right">{ago}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

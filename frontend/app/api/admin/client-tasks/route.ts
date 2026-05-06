@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   const devId = searchParams.get("developer_id");
 
   let tasksQuery = db.from("client_tasks")
-    .select("*")
+    .select("id, title, description, status, priority, client_id, lead_id, developer_id, due_date, created_at")
     .order("created_at", { ascending: false });
   if (devId && UUID_RE.test(devId)) {
     tasksQuery = tasksQuery.eq("developer_id", devId);

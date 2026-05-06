@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { BracketLabel } from "@/components/ui/BracketLabel";
+import { useT } from "@/lib/i18n";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -74,7 +75,8 @@ function Sparkline({ data }: { data: { date: string; tokens: number }[] }) {
 // ── Usage bar ─────────────────────────────────────────────────────────────────
 
 function UsageBar({ used, limit }: { used: number; limit: number | null }) {
-  if (limit == null) return <span className="font-mono text-[9px] text-emerald-400">Unlimited</span>;
+  const t = useT();
+  if (limit == null) return <span className="font-mono text-[9px] text-emerald-400">{t("admin.tokens.unlimited")}</span>;
   const pct = Math.min(100, Math.round((used / limit) * 100));
   const color = pct >= 100 ? "bg-red-500" : pct >= 80 ? "bg-amber-400" : "bg-cyan-primary";
   return (
@@ -100,6 +102,7 @@ function EditModal({
   onClose: () => void;
   onSave: (updated: Partial<UserTierRow> & { user_id: string }) => Promise<void>;
 }) {
+  const t = useT();
   const [tier, setTier]     = useState<Tier>(row.tier as Tier);
   const [dayLimit, setDay]   = useState(row.custom_tokens_per_day?.toString() ?? "");
   const [monthLimit, setMo]  = useState(row.custom_tokens_per_month?.toString() ?? "");
@@ -124,7 +127,7 @@ function EditModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <BracketLabel variant="cyan">Edit Tier</BracketLabel>
+          <BracketLabel variant="cyan">{t("admin.tokens.modal.title")}</BracketLabel>
           <button onClick={onClose} className="font-mono text-[10px] text-text-muted hover:text-text-primary">✕</button>
         </div>
         <p className="font-mono text-[10px] text-text-muted break-all">
@@ -132,7 +135,7 @@ function EditModal({
         </p>
 
         <div className="flex flex-col gap-2">
-          <label className="font-mono text-[9px] tracking-widest text-text-muted uppercase">Tier</label>
+          <label className="font-mono text-[9px] tracking-widest text-text-muted uppercase">{t("admin.tokens.modal.tierLabel")}</label>
           <select
             value={tier}
             onChange={(e) => setTier(e.target.value as Tier)}
@@ -147,7 +150,7 @@ function EditModal({
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="flex flex-col gap-2 flex-1">
             <label className="font-mono text-[9px] tracking-widest text-text-muted uppercase">
-              Daily tokens override
+              {t("admin.tokens.modal.dailyOverride")}
             </label>
             <input
               type="number"
@@ -159,7 +162,7 @@ function EditModal({
           </div>
           <div className="flex flex-col gap-2 flex-1">
             <label className="font-mono text-[9px] tracking-widest text-text-muted uppercase">
-              Monthly tokens override
+              {t("admin.tokens.modal.monthlyOverride")}
             </label>
             <input
               type="number"
@@ -176,7 +179,7 @@ function EditModal({
           disabled={saving}
           className="bg-cyan-primary/10 border border-cyan-primary text-cyan-primary font-mono text-xs tracking-widest uppercase px-4 py-2.5 min-h-[44px] hover:bg-cyan-primary/20 transition-colors disabled:opacity-50"
         >
-          {saving ? "Saving..." : "Save Changes"}
+          {saving ? t("admin.tokens.modal.saving") : t("admin.tokens.modal.save")}
         </button>
       </div>
     </div>
@@ -186,6 +189,7 @@ function EditModal({
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function TokensPage() {
+  const t = useT();
   const [metrics, setMetrics]     = useState<Metrics | null>(null);
   const [tiers, setTiers]         = useState<UserTierRow[]>([]);
   const [days, setDays]           = useState(30);
@@ -242,9 +246,9 @@ export default function TokensPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <BracketLabel variant="cyan">Token Dashboard</BracketLabel>
+          <BracketLabel variant="cyan">{t("admin.tokens.badge")}</BracketLabel>
           <h1 className="font-display text-2xl font-black text-text-primary tracking-tight">
-            API Usage & Rate Limits
+            {t("admin.tokens.heading")}
           </h1>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -273,10 +277,10 @@ export default function TokensPage() {
       {/* Stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Tokens Today",      value: loading ? "—" : (metrics?.todayTokens ?? 0).toLocaleString(),  sub: "tokens" },
-          { label: "Cost This Month",   value: loading ? "—" : `$${(metrics?.monthCost ?? 0).toFixed(4)}`,     sub: "USD" },
-          { label: "Avg / Request",     value: loading ? "—" : (metrics?.avgTokens ?? 0).toLocaleString(),    sub: "tokens" },
-          { label: "Total Requests",    value: loading ? "—" : (metrics?.totalRequests ?? 0).toLocaleString(), sub: "all time" },
+          { label: t("admin.tokens.stats.tokensToday"), value: loading ? "—" : (metrics?.todayTokens ?? 0).toLocaleString(),  sub: t("admin.tokens.stats.tokens") },
+          { label: t("admin.tokens.stats.costThisMonth"), value: loading ? "—" : `$${(metrics?.monthCost ?? 0).toFixed(4)}`,   sub: t("admin.tokens.stats.usd") },
+          { label: t("admin.tokens.stats.avgPerRequest"), value: loading ? "—" : (metrics?.avgTokens ?? 0).toLocaleString(),   sub: t("admin.tokens.stats.tokens") },
+          { label: t("admin.tokens.stats.totalRequests"), value: loading ? "—" : (metrics?.totalRequests ?? 0).toLocaleString(), sub: t("admin.tokens.stats.allTime") },
         ].map(({ label, value, sub }) => (
           <div key={label} className="flex flex-col gap-2 p-5 border border-bg-border bg-bg-card">
             <span className="font-mono text-[9px] tracking-widest text-text-muted uppercase">{label}</span>
@@ -289,7 +293,7 @@ export default function TokensPage() {
       {/* Trend chart */}
       <div className="border border-bg-border bg-bg-card p-4 md:p-6 flex flex-col gap-4">
         <span className="font-mono text-[9px] tracking-widest text-text-muted uppercase">
-          Token Usage — Last {days} Days
+          {t("admin.tokens.trendTitle")} {days} {t("admin.tokens.days")}
         </span>
         {loading ? (
           <div className="h-16 flex items-center justify-center font-mono text-[10px] text-text-muted">
@@ -304,7 +308,7 @@ export default function TokensPage() {
             </div>
           </>
         ) : (
-          <p className="font-mono text-[10px] text-text-muted">No usage data yet.</p>
+          <p className="font-mono text-[10px] text-text-muted">{t("admin.tokens.noData")}</p>
         )}
       </div>
 
@@ -313,7 +317,7 @@ export default function TokensPage() {
         <div className="border border-bg-border bg-bg-card flex flex-col">
           <div className="px-4 md:px-6 py-4 border-b border-bg-border">
             <span className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
-              Top Users — Last {days} Days
+              {t("admin.tokens.topUsers")} {days} {t("admin.tokens.days")}
             </span>
           </div>
           {metrics.topUsers.map(({ user_id, tokens }, i) => {
@@ -328,7 +332,7 @@ export default function TokensPage() {
                     <div className="h-full bg-cyan-primary rounded-full" style={{ width: `${pct}%` }} />
                   </div>
                   <span className="font-mono text-[9px] text-text-muted tabular-nums">
-                    {tokens.toLocaleString()} tokens
+                    {tokens.toLocaleString()} {t("admin.tokens.stats.tokens")}
                   </span>
                 </div>
               </div>
@@ -341,7 +345,7 @@ export default function TokensPage() {
       <div className="border border-bg-border bg-bg-card flex flex-col">
         <div className="px-4 md:px-6 py-4 border-b border-bg-border flex items-center justify-between gap-4 flex-wrap">
           <span className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
-            User Rate Limits
+            {t("admin.tokens.userRateLimits")}
           </span>
           <div className="flex items-center gap-2 flex-wrap">
             {["all", "free", "standard", "premium", "admin"].map((t) => (
@@ -361,15 +365,23 @@ export default function TokensPage() {
         </div>
 
         {loading ? (
-          <div className="px-4 md:px-6 py-8 font-mono text-[10px] text-text-muted">Loading…</div>
+          <div className="px-4 md:px-6 py-8 font-mono text-[10px] text-text-muted">{t("admin.analytics.loading")}</div>
         ) : filteredTiers.length === 0 ? (
-          <div className="px-4 md:px-6 py-8 font-mono text-[10px] text-text-muted">No users found.</div>
+          <div className="px-4 md:px-6 py-8 font-mono text-[10px] text-text-muted">{t("admin.tokens.noUsers")}</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[880px]">
               <thead>
                 <tr className="border-b border-bg-border">
-                  {["User", "Tier", "Tokens Used", "Cost (all time)", "Daily Limit", "Monthly Limit", ""].map((h) => (
+                  {[
+                    t("admin.tokens.tableHeaders.user"),
+                    t("admin.tokens.tableHeaders.tier"),
+                    t("admin.tokens.tableHeaders.tokensUsed"),
+                    t("admin.tokens.tableHeaders.cost"),
+                    t("admin.tokens.tableHeaders.dailyLimit"),
+                    t("admin.tokens.tableHeaders.monthlyLimit"),
+                    "",
+                  ].map((h) => (
                     <th key={h} className="px-5 py-3 text-left font-mono text-[9px] tracking-widest text-text-muted uppercase">
                       {h}
                     </th>
@@ -424,7 +436,7 @@ export default function TokensPage() {
                           onClick={() => setEditRow(row)}
                           className="font-mono text-[9px] tracking-widest text-text-muted hover:text-cyan-primary border border-bg-border hover:border-cyan-primary/40 px-3 py-2 min-h-[36px] transition-colors uppercase"
                         >
-                          Edit
+                          {t("admin.tokens.editTier")}
                         </button>
                       </td>
                     </tr>

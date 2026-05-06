@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "@/lib/i18n";
 
 // ── Analytics types ───────────────────────────────────────────────────────────
 interface DailyPoint  { date: string; pageviews: number; sessions: number; }
@@ -134,6 +135,7 @@ const ROLE_STYLE: Record<string, string> = {
 
 // ── Live Visitors Panel ───────────────────────────────────────────────────────
 function LivePanel({ live }: { live: LiveData }) {
+  const t = useT();
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const sessions = live.sessions ?? [];
@@ -146,15 +148,15 @@ function LivePanel({ live }: { live: LiveData }) {
       <div className="flex items-center gap-3 px-5 py-3 border-b border-green-500/15">
         <span className="size-2 rounded-full bg-green-400 animate-pulse shrink-0" />
         <span className="font-mono text-[10px] text-green-400 uppercase tracking-widest font-bold">
-          {count} visitor{count !== 1 ? "s" : ""} live right now
+          {count} {count !== 1 ? t("admin.track.live.visitors") : t("admin.track.live.visitor")} {t("admin.track.live.liveNow")}
         </span>
-        <span className="ml-auto font-mono text-[9px] text-text-muted">updates every 5s</span>
+        <span className="ml-auto font-mono text-[9px] text-text-muted">{t("admin.track.live.updatesEvery")}</span>
       </div>
 
       {count === 0 ? (
         <div className="px-5 py-8 text-center">
-          <div className="font-mono text-[10px] text-text-muted opacity-60">No active visitors in the last 2 minutes</div>
-          <div className="font-mono text-[9px] text-text-muted opacity-40 mt-1">Visitors appear here within seconds of loading a page</div>
+          <div className="font-mono text-[10px] text-text-muted opacity-60">{t("admin.track.live.noVisitors")}</div>
+          <div className="font-mono text-[9px] text-text-muted opacity-40 mt-1">{t("admin.track.live.noVisitorsHint")}</div>
         </div>
       ) : (
         <div className="grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-green-500/10">
@@ -203,14 +205,14 @@ function LivePanel({ live }: { live: LiveData }) {
 
                     <div className="shrink-0 text-right hidden sm:block">
                       <div className="font-mono text-[9px] text-text-muted">{dur}</div>
-                      <div className="font-mono text-[9px] text-text-muted">{s.event_count} events</div>
+                      <div className="font-mono text-[9px] text-text-muted">{s.event_count} {t("admin.track.analytics.events2")}</div>
                     </div>
                     <span className={`font-mono text-[9px] text-text-muted transition-transform duration-150 shrink-0 ${isOpen ? "rotate-90" : ""}`}>›</span>
                   </button>
 
                   {isOpen && (
                     <div className="px-5 pb-3 bg-bg-card/50 border-t border-green-500/10">
-                      <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mt-2 mb-1.5">Pages visited this session</div>
+                      <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mt-2 mb-1.5">{t("admin.track.live.pagesVisited")}</div>
                       <div className="flex flex-wrap gap-1 mb-2">
                         {s.pages_visited.map((p, i) => (
                           <span key={i} className={`font-mono text-[9px] border px-1.5 py-0.5 truncate max-w-[200px] ${p === s.current_page ? "border-green-500/40 text-green-400" : "border-bg-border text-text-muted"}`}>
@@ -233,10 +235,10 @@ function LivePanel({ live }: { live: LiveData }) {
 
           {/* ── Live event feed (1/3 width) */}
           <div className="p-4">
-            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mb-3">Event Stream — 15m</div>
+            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mb-3">{t("admin.track.live.eventStream")}</div>
             <div className="flex flex-col gap-1.5 max-h-64 overflow-y-auto pr-1">
               {feed.length === 0 ? (
-                <div className="font-mono text-[9px] text-text-muted opacity-60">No events yet</div>
+                <div className="font-mono text-[9px] text-text-muted opacity-60">{t("admin.track.live.noEvents")}</div>
               ) : (
                 feed.slice(0, 30).map((ev, i) => (
                   <div key={ev.id ?? i} className="flex items-start gap-2">
@@ -268,6 +270,7 @@ function LivePanel({ live }: { live: LiveData }) {
 // Analytics tab
 // ══════════════════════════════════════════════════════════════════════════════
 function AnalyticsTab() {
+  const t = useT();
   const [data, setData]            = useState<TrackData | null>(null);
   const [liveData, setLiveData]    = useState<LiveData | null>(null);
   const [loading, setLoading]      = useState(true);
@@ -283,10 +286,10 @@ function AnalyticsTab() {
   }, [days]);
 
   useEffect(() => {
-    const t = setInterval(() => {
+    const iv = setInterval(() => {
       fetch(`/api/admin/track?days=${days}`).then(r => r.json()).then(d => setData(d as TrackData));
     }, 60_000);
-    return () => clearInterval(t);
+    return () => clearInterval(iv);
   }, [days]);
 
   // Live data — refresh every 5 s
@@ -298,18 +301,18 @@ function AnalyticsTab() {
         .catch(() => {});
     };
     fetchLive();
-    const t = setInterval(fetchLive, 5_000);
-    return () => clearInterval(t);
+    const iv = setInterval(fetchLive, 5_000);
+    return () => clearInterval(iv);
   }, []);
 
   if (loading) return (
     <div className="flex-1 flex items-center justify-center">
-      <span className="font-mono text-xs text-text-muted animate-pulse">Loading analytics...</span>
+      <span className="font-mono text-xs text-text-muted animate-pulse">{t("admin.track.loading")}</span>
     </div>
   );
   if (!data) return (
     <div className="flex-1 flex items-center justify-center">
-      <span className="font-mono text-xs text-red-400">Failed to load.</span>
+      <span className="font-mono text-xs text-red-400">{t("admin.track.failedToLoad")}</span>
     </div>
   );
 
@@ -332,7 +335,7 @@ function AnalyticsTab() {
       <div className="flex items-center gap-3 px-4 md:px-8 py-3 border-b border-bg-border flex-wrap">
         <div className="flex items-center gap-1.5 border border-green-500/30 bg-green-500/10 px-3 py-2 min-h-[36px]">
           <span className="size-1.5 rounded-full bg-green-400 animate-pulse" />
-          <span className="font-mono text-[10px] text-green-400 tracking-widest">{liveData?.count ?? "—"} live now</span>
+          <span className="font-mono text-[10px] text-green-400 tracking-widest">{liveData?.count ?? "—"} {t("admin.track.analytics.liveNow")}</span>
         </div>
         <div className="flex border border-bg-border overflow-hidden ml-auto">
           {[7, 30, 90].map(d => (
@@ -353,24 +356,24 @@ function AnalyticsTab() {
           <div className="border border-green-500/20 bg-green-500/5 px-5 py-4">
             <div className="flex items-center gap-2">
               <span className="size-1.5 rounded-full bg-green-400/40 animate-pulse" />
-              <span className="font-mono text-[10px] text-green-400/60 tracking-widest">Connecting to live data...</span>
+              <span className="font-mono text-[10px] text-green-400/60 tracking-widest">{t("admin.track.live.connecting")}</span>
             </div>
           </div>
         )}
 
         {/* ── Historical KPI cards ─────────────────────────────────────────── */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <StatCard label="Pageviews" value={total_v.toLocaleString()} sub={`Last ${days} days`} spark={daily.map(d => d.pageviews)} color="#00d4d0" />
-          <StatCard label="Sessions"  value={total_s.toLocaleString()} sub="Unique sessions"    spark={daily.map(d => d.sessions)}  color="#a78bfa" />
-          <StatCard label="Live Now"  value={liveData?.count ?? 0}     sub="Active in last 2 min" />
-          <StatCard label="Sign-ups"  value={funnel.find(f => f.step === "Signed Up")?.count ?? 0} sub={`Last ${days} days`} />
+          <StatCard label={t("admin.track.analytics.pageviews")} value={total_v.toLocaleString()} sub={`${t("admin.track.analytics.lastDays")} ${days} days`} spark={daily.map(d => d.pageviews)} color="#00d4d0" />
+          <StatCard label={t("admin.track.analytics.sessions")}  value={total_s.toLocaleString()} sub={t("admin.track.analytics.uniqueSessions")}    spark={daily.map(d => d.sessions)}  color="#a78bfa" />
+          <StatCard label={t("admin.track.analytics.liveNowStat")}  value={liveData?.count ?? 0}     sub={t("admin.track.analytics.activeInLast")} />
+          <StatCard label={t("admin.track.analytics.signUps")}  value={funnel.find(f => f.step === "Signed Up")?.count ?? 0} sub={`${t("admin.track.analytics.lastDays")} ${days} days`} />
         </div>
 
         {/* ── Daily pageviews bar chart ─────────────────────────────────────── */}
         <div className="border border-bg-border bg-bg-surface p-4 md:p-5">
-          <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mb-4">Daily Pageviews</div>
+          <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mb-4">{t("admin.track.analytics.dailyPageviews")}</div>
           {daily.length === 0 ? (
-            <div className="font-mono text-[10px] text-text-muted text-center py-8 opacity-60">No data yet</div>
+            <div className="font-mono text-[10px] text-text-muted text-center py-8 opacity-60">{t("admin.track.analytics.noData")}</div>
           ) : (
             <div className="flex items-end gap-0.5 h-24 overflow-x-auto">
               {daily.map(pt => {
@@ -393,21 +396,21 @@ function AnalyticsTab() {
         {/* ── Top pages · Events · Funnel ───────────────────────────────────── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="border border-bg-border bg-bg-surface p-5 flex flex-col gap-3">
-            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">Top Pages — 7D</div>
+            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("admin.track.analytics.topPages")}</div>
             {pages.length === 0
-              ? <div className="font-mono text-[10px] text-text-muted opacity-60">No data</div>
+              ? <div className="font-mono text-[10px] text-text-muted opacity-60">{t("admin.track.analytics.noDataShort")}</div>
               : pages.map((p, i) => <BarRow key={p.page} label={`${i + 1}. ${shortPage(p.page)}`} value={p.views} max={pages[0].views} />)}
           </div>
 
           <div className="border border-bg-border bg-bg-surface p-5 flex flex-col gap-3">
-            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">Events — 7D</div>
+            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("admin.track.analytics.events")}</div>
             {events.length === 0
-              ? <div className="font-mono text-[10px] text-text-muted opacity-60">No data</div>
+              ? <div className="font-mono text-[10px] text-text-muted opacity-60">{t("admin.track.analytics.noDataShort")}</div>
               : events.map(e => <BarRow key={e.event} label={e.event} value={e.count} max={events[0].count} color="bg-violet-400" />)}
           </div>
 
           <div className="border border-bg-border bg-bg-surface p-5 flex flex-col gap-3">
-            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">Conversion Funnel</div>
+            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("admin.track.analytics.funnel")}</div>
             {funnel.map((step, i) => {
               const pct = fmax > 0 ? Math.round((step.count / fmax) * 100) : 0;
               return (
@@ -421,7 +424,7 @@ function AnalyticsTab() {
                     <div className="h-1.5 bg-bg-border rounded-full overflow-hidden">
                       <div className="h-full rounded-full bg-cyan-primary transition-all duration-700" style={{ width: `${pct}%`, opacity: 1 - i * 0.15 }} />
                     </div>
-                    <div className="font-mono text-[9px] text-text-muted mt-0.5">{step.count.toLocaleString()} events</div>
+                    <div className="font-mono text-[9px] text-text-muted mt-0.5">{step.count.toLocaleString()} {t("admin.track.analytics.events2")}</div>
                   </div>
                 </div>
               );
@@ -432,9 +435,9 @@ function AnalyticsTab() {
         {/* ── Devices · Browsers · Sources + Countries ──────────────────────── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="border border-bg-border bg-bg-surface p-5 flex flex-col gap-3">
-            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">Devices</div>
+            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("admin.track.analytics.devices")}</div>
             {devices.length === 0
-              ? <div className="font-mono text-[10px] text-text-muted opacity-60">No data</div>
+              ? <div className="font-mono text-[10px] text-text-muted opacity-60">{t("admin.track.analytics.noDataShort")}</div>
               : devices.map(d => (
                 <div key={d.device} className="flex items-center gap-3">
                   <span className="font-mono text-[10px] text-text-secondary w-16 shrink-0 capitalize">{d.device}</span>
@@ -447,20 +450,20 @@ function AnalyticsTab() {
           </div>
 
           <div className="border border-bg-border bg-bg-surface p-5 flex flex-col gap-3">
-            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">Browsers</div>
+            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("admin.track.analytics.browsers")}</div>
             {brows.length === 0
-              ? <div className="font-mono text-[10px] text-text-muted opacity-60">No data</div>
+              ? <div className="font-mono text-[10px] text-text-muted opacity-60">{t("admin.track.analytics.noDataShort")}</div>
               : brows.map(b => <BarRow key={b.browser} label={b.browser} value={b.count} max={brows[0].count} color="bg-blue-400" />)}
           </div>
 
           <div className="border border-bg-border bg-bg-surface p-5 flex flex-col gap-3">
-            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">UTM Sources</div>
+            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("admin.track.analytics.utmSources")}</div>
             {sources.length === 0
-              ? <div className="font-mono text-[10px] text-text-muted opacity-60">No UTM data yet</div>
+              ? <div className="font-mono text-[10px] text-text-muted opacity-60">{t("admin.track.analytics.noUtmData")}</div>
               : sources.map(s => <BarRow key={s.source} label={s.source} value={s.count} max={sources[0].count} color="bg-emerald-400" />)}
             {ctrs.length > 0 && (
               <>
-                <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mt-3 pt-3 border-t border-bg-border">Countries</div>
+                <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mt-3 pt-3 border-t border-bg-border">{t("admin.track.analytics.countries")}</div>
                 {ctrs.map(c => <BarRow key={c.country} label={c.country} value={c.count} max={ctrs[0].count} color="bg-yellow-400" />)}
               </>
             )}
@@ -470,12 +473,12 @@ function AnalyticsTab() {
         {/* ── Recent sessions ───────────────────────────────────────────────── */}
         <div className="border border-bg-border bg-bg-surface">
           <div className="flex items-center justify-between px-5 py-3 border-b border-bg-border">
-            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">Recent Sessions — 7D</div>
-            <span className="font-mono text-[9px] text-text-muted">{sessions.length} sessions</span>
+            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("admin.track.analytics.recentSessions")}</div>
+            <span className="font-mono text-[9px] text-text-muted">{sessions.length} {t("admin.track.users.sessions")}</span>
           </div>
           <div className="divide-y divide-bg-border">
             {sessions.length === 0 && (
-              <div className="px-5 py-8 text-center font-mono text-[10px] text-text-muted opacity-60">No session data yet</div>
+              <div className="px-5 py-8 text-center font-mono text-[10px] text-text-muted opacity-60">{t("admin.track.analytics.noSessionData")}</div>
             )}
             {sessions.map(s => {
               const isActive = activeSession?.session_id === s.session_id;
@@ -505,7 +508,7 @@ function AnalyticsTab() {
                   </button>
                   {isActive && (
                     <div className="px-5 pb-4 bg-bg-card border-t border-bg-border">
-                      <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mt-3 mb-2">Full Journey</div>
+                      <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mt-3 mb-2">{t("admin.track.analytics.fullJourney")}</div>
                       <div className="flex flex-col gap-1">
                         {s.events.map((ev, i) => (
                           <div key={i} className="flex items-start gap-3">
@@ -534,6 +537,7 @@ function AnalyticsTab() {
 // Users tab
 // ══════════════════════════════════════════════════════════════════════════════
 function UsersTab() {
+  const t = useT();
   const [users,      setUsers]      = useState<UserRow[]>([]);
   const [loading,    setLoading]    = useState(true);
   const [fetchError, setFetchError] = useState("");
@@ -652,7 +656,7 @@ function UsersTab() {
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search by name, email, company..."
+            placeholder={t("admin.track.users.searchPlaceholder")}
             className="bg-bg-card border border-bg-border px-3 py-2 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cyan-primary/60 w-full"
           />
           <div className="flex gap-1 flex-wrap">
@@ -664,14 +668,14 @@ function UsersTab() {
             ))}
           </div>
           <div className="flex justify-between items-center flex-wrap gap-2">
-            <span className="font-mono text-[9px] text-text-muted">{filtered.length} of {users.length} users</span>
+            <span className="font-mono text-[9px] text-text-muted">{filtered.length} {t("admin.track.users.ofUsers")} {users.length} {t("admin.track.users.users")}</span>
             <div className="flex items-center gap-2">
               {actionMsg && <span className="font-mono text-[9px] text-green-400">{actionMsg}</span>}
               <button
                 onClick={() => setShowCreate(v => !v)}
                 className="font-mono text-[9px] tracking-widest uppercase px-3 py-2 min-h-[36px] border border-cyan-primary/40 text-cyan-primary hover:bg-cyan-primary/10 transition-colors"
               >
-                + New User
+                {t("admin.track.users.newUser")}
               </button>
             </div>
           </div>
@@ -679,11 +683,11 @@ function UsersTab() {
           {/* Create user form */}
           {showCreate && (
             <div className="border border-bg-border bg-bg-card p-3 flex flex-col gap-2 mt-1">
-              <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mb-1">Create User</div>
+              <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mb-1">{t("admin.track.users.createUser")}</div>
               <input
                 value={createForm.email}
                 onChange={e => setCreateForm(p => ({ ...p, email: e.target.value }))}
-                placeholder="Email *"
+                placeholder={t("admin.track.users.emailPlaceholder")}
                 type="email"
                 autoComplete="off"
                 className="bg-bg-base border border-bg-border px-3 py-2 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cyan-primary/60"
@@ -691,14 +695,14 @@ function UsersTab() {
               <input
                 value={createForm.full_name}
                 onChange={e => setCreateForm(p => ({ ...p, full_name: e.target.value }))}
-                placeholder="Full name"
+                placeholder={t("admin.track.users.fullNamePlaceholder")}
                 autoComplete="off"
                 className="bg-bg-base border border-bg-border px-3 py-2 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cyan-primary/60"
               />
               <input
                 value={createForm.password}
                 onChange={e => setCreateForm(p => ({ ...p, password: e.target.value }))}
-                placeholder="Password (8+ chars, or leave blank to send invite)"
+                placeholder={t("admin.track.users.passwordPlaceholder")}
                 type="password"
                 autoComplete="new-password"
                 className="bg-bg-base border border-bg-border px-3 py-2 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cyan-primary/60"
@@ -714,11 +718,11 @@ function UsersTab() {
               <div className="flex gap-2">
                 <button disabled={!createForm.email.trim() || creating} onClick={() => void createUser()}
                   className="flex-1 font-mono text-[9px] uppercase tracking-widest px-3 py-2 min-h-[40px] bg-cyan-primary text-bg-base hover:bg-cyan-primary/80 transition-colors disabled:opacity-40">
-                  {creating ? "Creating…" : "Create"}
+                  {creating ? t("admin.track.users.creating") : t("admin.track.users.create")}
                 </button>
                 <button onClick={() => setShowCreate(false)}
                   className="font-mono text-[9px] uppercase tracking-widest px-3 py-2 min-h-[40px] border border-bg-border text-text-muted hover:text-text-primary transition-colors">
-                  Cancel
+                  {t("admin.track.users.cancel")}
                 </button>
               </div>
             </div>
@@ -726,14 +730,14 @@ function UsersTab() {
         </div>
 
         <div className="flex-1 overflow-y-auto divide-y divide-bg-border">
-          {loading && <div className="flex items-center justify-center py-12"><span className="font-mono text-xs text-text-muted animate-pulse">Loading users...</span></div>}
+          {loading && <div className="flex items-center justify-center py-12"><span className="font-mono text-xs text-text-muted animate-pulse">{t("admin.track.users.loading")}</span></div>}
           {!loading && fetchError && (
             <div className="flex flex-col items-center justify-center py-12 gap-2 px-4">
               <span className="font-mono text-xs text-red-400">{fetchError}</span>
-              <span className="font-mono text-[9px] text-text-muted opacity-60">Check that your account has the admin role in the profiles table.</span>
+              <span className="font-mono text-[9px] text-text-muted opacity-60">{t("admin.track.users.accessDenied")}</span>
             </div>
           )}
-          {!loading && !fetchError && filtered.length === 0 && <div className="flex items-center justify-center py-12"><span className="font-mono text-[10px] text-text-muted opacity-60">No users found</span></div>}
+          {!loading && !fetchError && filtered.length === 0 && <div className="flex items-center justify-center py-12"><span className="font-mono text-[10px] text-text-muted opacity-60">{t("admin.track.users.noUsers")}</span></div>}
           {filtered.map(u => (
             <button
               key={u.id}
@@ -747,12 +751,12 @@ function UsersTab() {
                 <div className="flex items-center gap-2 mb-0.5">
                   <span className="font-body text-sm font-medium text-text-primary truncate">{u.full_name ?? u.email}</span>
                   <span className={`font-mono text-[8px] border px-1.5 py-0.5 shrink-0 ${ROLE_STYLE[u.role] ?? ROLE_STYLE.client}`}>{u.role}</span>
-                  {u.banned && <span className="font-mono text-[8px] border border-red-500/30 bg-red-500/10 text-red-400 px-1.5 py-0.5 shrink-0">banned</span>}
+                  {u.banned && <span className="font-mono text-[8px] border border-red-500/30 bg-red-500/10 text-red-400 px-1.5 py-0.5 shrink-0">{t("admin.track.users.banned")}</span>}
                 </div>
                 <div className="font-mono text-[9px] text-text-muted truncate">{u.email}</div>
                 <div className="font-mono text-[9px] text-text-muted mt-0.5">
-                  {u.last_seen ? `Last seen ${timeAgo(u.last_seen.at)}` : u.last_sign_in ? `Signed in ${timeAgo(u.last_sign_in)}` : "Never signed in"}
-                  {u.sessions_90d > 0 && ` · ${u.sessions_90d} sessions`}
+                  {u.last_seen ? `${t("admin.track.users.lastSeen")} ${timeAgo(u.last_seen.at)}` : u.last_sign_in ? `${t("admin.track.users.signedIn")} ${timeAgo(u.last_sign_in)}` : t("admin.track.users.neverSignedIn")}
+                  {u.sessions_90d > 0 && ` · ${u.sessions_90d} ${t("admin.track.users.sessions")}`}
                 </div>
               </div>
             </button>
@@ -765,13 +769,13 @@ function UsersTab() {
         <div className="flex-1 overflow-y-auto">
           {detailLoad && (
             <div className="flex items-center justify-center h-full">
-              <span className="font-mono text-xs text-text-muted animate-pulse">Loading...</span>
+              <span className="font-mono text-xs text-text-muted animate-pulse">{t("admin.track.users.loadingDetail")}</span>
             </div>
           )}
           {selected && (
             <div className="p-4 md:p-6 flex flex-col gap-6">
               <button onClick={() => setSelected(null)} className="md:hidden font-mono text-[10px] text-text-muted hover:text-text-primary flex items-center gap-1 min-h-[36px] self-start">
-                ← All Users
+                {t("admin.track.users.backToUsers")}
               </button>
 
               <div className="flex items-start gap-4">
@@ -782,7 +786,7 @@ function UsersTab() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="font-display text-lg font-black text-text-primary">{selected.full_name ?? "—"}</h2>
                     <span className={`font-mono text-[9px] border px-1.5 py-0.5 ${ROLE_STYLE[selected.role] ?? ROLE_STYLE.client}`}>{selected.role}</span>
-                    {selected.banned && <span className="font-mono text-[9px] border border-red-500/30 bg-red-500/10 text-red-400 px-1.5 py-0.5">banned</span>}
+                    {selected.banned && <span className="font-mono text-[9px] border border-red-500/30 bg-red-500/10 text-red-400 px-1.5 py-0.5">{t("admin.track.users.banned")}</span>}
                   </div>
                   <div className="font-mono text-[10px] text-text-muted mt-0.5">{selected.email}</div>
                   {selected.company_name && <div className="font-mono text-[10px] text-text-muted">{selected.company_name} {selected.industry ? `· ${selected.industry}` : ""}</div>}
@@ -791,12 +795,12 @@ function UsersTab() {
 
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  ["Joined",            fmtDate(selected.created_at)],
-                  ["Last sign-in",      fmtDate(selected.last_sign_in)],
-                  ["Provider",          selected.provider],
-                  ["Email confirmed",   selected.email_confirmed ? "Yes" : "No"],
-                  ["Phone",             selected.phone ?? "—"],
-                  ["Referral code",     selected.referral_code ?? "—"],
+                  [t("admin.track.users.joined"),        fmtDate(selected.created_at)],
+                  [t("admin.track.users.lastSignIn"),    fmtDate(selected.last_sign_in)],
+                  [t("admin.track.users.provider"),      selected.provider],
+                  [t("admin.track.users.emailConfirmed"), selected.email_confirmed ? t("admin.track.users.yes") : t("admin.track.users.no")],
+                  [t("admin.track.users.phone"),         selected.phone ?? "—"],
+                  [t("admin.track.users.referralCode"),  selected.referral_code ?? "—"],
                 ].map(([k, v]) => (
                   <div key={k} className="border border-bg-border bg-bg-surface px-3 py-2">
                     <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{k}</div>
@@ -806,9 +810,9 @@ function UsersTab() {
               </div>
 
               <div className="border border-bg-border bg-bg-surface p-4 flex flex-col gap-4">
-                <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">Actions</div>
+                <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("admin.track.users.actions")}</div>
                 <div className="flex items-center gap-3 flex-wrap">
-                  <span className="font-mono text-[10px] text-text-secondary w-16 shrink-0">Role</span>
+                  <span className="font-mono text-[10px] text-text-secondary w-16 shrink-0">{t("admin.track.users.role")}</span>
                   <div className="flex gap-1 flex-wrap">
                     {(["client", "developer", "admin"] as const).map(r => (
                       <button key={r} disabled={saving || selected.role === r}
@@ -820,16 +824,16 @@ function UsersTab() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3 flex-wrap">
-                  <span className="font-mono text-[10px] text-text-secondary w-16 shrink-0">Access</span>
+                  <span className="font-mono text-[10px] text-text-secondary w-16 shrink-0">{t("admin.track.users.access")}</span>
                   {selected.banned ? (
                     <button disabled={saving} onClick={() => void doAction(selected.id, "unban")}
                       className="font-mono text-[9px] px-3 py-2 min-h-[36px] border border-green-500/30 text-green-400 hover:bg-green-500/10 transition-colors disabled:opacity-40">
-                      Unban User
+                      {t("admin.track.users.unbanUser")}
                     </button>
                   ) : (
                     <button disabled={saving} onClick={() => void doAction(selected.id, "ban")}
                       className="font-mono text-[9px] px-3 py-2 min-h-[36px] border border-red-500/30 text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-40">
-                      Ban User
+                      {t("admin.track.users.banUser")}
                     </button>
                   )}
                 </div>
@@ -838,10 +842,10 @@ function UsersTab() {
 
               <div className="border border-bg-border bg-bg-surface">
                 <div className="px-4 py-3 border-b border-bg-border flex items-center justify-between">
-                  <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">Activity ({selected.activity.length} events)</div>
+                  <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("admin.track.users.activityLabel")} ({selected.activity.length} {t("admin.track.users.events")})</div>
                 </div>
                 {selected.activity.length === 0
-                  ? <div className="px-4 py-6 font-mono text-[10px] text-text-muted opacity-60 text-center">No tracked activity yet</div>
+                  ? <div className="px-4 py-6 font-mono text-[10px] text-text-muted opacity-60 text-center">{t("admin.track.users.noActivity")}</div>
                   : (
                     <div className="divide-y divide-bg-border max-h-72 overflow-y-auto">
                       {selected.activity.map((ev, i) => (
@@ -860,7 +864,7 @@ function UsersTab() {
 
               <div className="border border-bg-border bg-bg-surface">
                 <div className="px-4 py-3 border-b border-bg-border">
-                  <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">Admin Notes</div>
+                  <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("admin.track.users.adminNotes")}</div>
                 </div>
                 {(selected.notes ?? []).length > 0 && (
                   <div className="divide-y divide-bg-border">
@@ -877,12 +881,12 @@ function UsersTab() {
                     value={noteInput}
                     onChange={e => setNoteInput(e.target.value)}
                     onKeyDown={e => e.key === "Enter" && void addNote(selected.id)}
-                    placeholder="Add a note about this user..."
+                    placeholder={t("admin.track.users.addNotePlaceholder")}
                     className="flex-1 bg-bg-card border border-bg-border px-3 py-2 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cyan-primary/60"
                   />
                   <button disabled={saving || !noteInput.trim()} onClick={() => void addNote(selected.id)}
                     className="px-3 py-2 min-h-[44px] bg-cyan-primary text-bg-base font-mono text-[9px] tracking-widest uppercase hover:bg-cyan-primary/90 transition-colors disabled:opacity-40">
-                    Add
+                    {t("admin.track.users.add")}
                   </button>
                 </div>
               </div>
@@ -894,8 +898,8 @@ function UsersTab() {
       {!selected && !detailLoad && (
         <div className="hidden md:flex flex-1 items-center justify-center">
           <div className="text-center">
-            <div className="font-mono text-[10px] text-text-muted tracking-widest uppercase">Select a user</div>
-            <div className="font-mono text-[9px] text-text-muted opacity-60 mt-1">View activity, manage role, ban access</div>
+            <div className="font-mono text-[10px] text-text-muted tracking-widest uppercase">{t("admin.track.users.selectUser")}</div>
+            <div className="font-mono text-[9px] text-text-muted opacity-60 mt-1">{t("admin.track.users.selectUserHint")}</div>
           </div>
         </div>
       )}
@@ -922,6 +926,7 @@ interface Conversation {
 }
 
 function ChatTab() {
+  const t = useT();
   const [loading, setLoading]           = useState(true);
   const [support, setSupport]           = useState<SupportMsg[]>([]);
   const [devMsgs, setDevMsgs]           = useState<DevMsg[]>([]);
@@ -1026,44 +1031,44 @@ function ChatTab() {
       <div className={`flex flex-col border-r border-bg-border ${selectedId ? "hidden md:flex md:w-72 shrink-0" : "flex-1 md:w-72 md:flex-none md:shrink-0"}`}>
         {/* Sub-tabs + create button */}
         <div className="flex border-b border-bg-border shrink-0">
-          {(["client", "dev"] as const).map(t => (
-            <button key={t} onClick={() => { setChatType(t); setSelectedId(null); }}
+          {(["client", "dev"] as const).map(tab => (
+            <button key={tab} onClick={() => { setChatType(tab); setSelectedId(null); }}
               className={`flex-1 px-4 py-3 min-h-[44px] font-mono text-[10px] uppercase tracking-widest border-b-2 transition-colors ${
-                chatType === t ? "border-cyan-primary text-cyan-primary" : "border-transparent text-text-muted hover:text-text-primary"
+                chatType === tab ? "border-cyan-primary text-cyan-primary" : "border-transparent text-text-muted hover:text-text-primary"
               }`}>
-              {t === "client" ? "Clients" : "Devs"}
+              {tab === "client" ? t("admin.track.chat.clients") : t("admin.track.chat.devs")}
             </button>
           ))}
           <button
             onClick={() => setShowCreate(v => !v)}
             className="px-4 py-3 min-h-[44px] min-w-[44px] font-mono text-[10px] text-text-muted hover:text-cyan-primary transition-colors border-b-2 border-transparent shrink-0"
-            title="Create new user"
+            title={t("admin.track.chat.createNewUser")}
           >
-            + User
+            {t("admin.track.chat.newUser")}
           </button>
         </div>
 
         {/* Create user form */}
         {showCreate && (
           <div className="border-b border-bg-border p-3 flex flex-col gap-2 bg-bg-surface shrink-0">
-            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">New User</div>
+            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest">{t("admin.track.chat.newUserLabel")}</div>
             <input
               value={createForm.email}
               onChange={e => setCreateForm(p => ({ ...p, email: e.target.value }))}
-              placeholder="Email *"
+              placeholder={t("admin.track.users.emailPlaceholder")}
               type="email"
               className="bg-bg-base border border-bg-border px-3 py-2 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cyan-primary/60"
             />
             <input
               value={createForm.full_name}
               onChange={e => setCreateForm(p => ({ ...p, full_name: e.target.value }))}
-              placeholder="Full name"
+              placeholder={t("admin.track.users.fullNamePlaceholder")}
               className="bg-bg-base border border-bg-border px-3 py-2 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cyan-primary/60"
             />
             <input
               value={createForm.password}
               onChange={e => setCreateForm(p => ({ ...p, password: e.target.value }))}
-              placeholder="Password (optional)"
+              placeholder={t("admin.track.users.passwordPlaceholderShort")}
               type="password"
               className="bg-bg-base border border-bg-border px-3 py-2 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cyan-primary/60"
             />
@@ -1081,11 +1086,11 @@ function ChatTab() {
             <div className="flex gap-2 flex-wrap">
               <button disabled={!createForm.email.trim() || creating} onClick={() => void createUser()}
                 className="flex-1 font-mono text-[9px] uppercase tracking-widest px-3 py-2 min-h-[36px] bg-cyan-primary text-bg-base hover:bg-cyan-primary/80 transition-colors disabled:opacity-40">
-                {creating ? "Creating…" : "Create"}
+                {creating ? t("admin.track.users.creating") : t("admin.track.users.create")}
               </button>
               <button onClick={() => { setShowCreate(false); setCreateMsg(null); }}
                 className="font-mono text-[9px] uppercase tracking-widest px-3 py-2 min-h-[36px] border border-bg-border text-text-muted hover:text-text-primary transition-colors">
-                Cancel
+                {t("admin.track.users.cancel")}
               </button>
             </div>
           </div>
@@ -1095,7 +1100,7 @@ function ChatTab() {
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search…"
+            placeholder={t("admin.track.chat.searchPlaceholder")}
             className="w-full bg-bg-base border border-bg-border px-3 py-2 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:border-cyan-primary/60"
           />
         </div>
@@ -1105,7 +1110,7 @@ function ChatTab() {
             <div key={i} className="h-16 bg-bg-card animate-pulse mx-3 my-2" />
           ))}
           {!loading && conversations.length === 0 && (
-            <div className="py-16 text-center font-mono text-[10px] text-text-muted">No conversations yet</div>
+            <div className="py-16 text-center font-mono text-[10px] text-text-muted">{t("admin.track.chat.noConversations")}</div>
           )}
           {conversations.map(conv => (
             <button
@@ -1146,24 +1151,24 @@ function ChatTab() {
               <div className="font-mono text-[9px] text-text-muted truncate">{selectedConv?.email}</div>
             </div>
             <span className="font-mono text-[9px] text-text-muted border border-bg-border px-2 py-1 shrink-0">
-              {thread.length} msgs
+              {thread.length} {t("admin.track.chat.msgs")}
             </span>
           </div>
 
           {/* Message table */}
           {thread.length === 0 ? (
             <div className="flex-1 flex items-center justify-center font-mono text-[10px] text-text-muted">
-              No messages
+              {t("admin.track.chat.noMessages")}
             </div>
           ) : (
             <div className="flex-1 overflow-auto">
               <table className="w-full text-left min-w-[640px]">
                 <thead className="sticky top-0 bg-bg-base z-10">
                   <tr className="border-b border-bg-border">
-                    <th className="py-2 px-4 font-mono text-[9px] tracking-widest text-text-muted uppercase w-32">Time</th>
-                    <th className="py-2 px-4 font-mono text-[9px] tracking-widest text-text-muted uppercase w-24">From</th>
-                    <th className="py-2 px-4 font-mono text-[9px] tracking-widest text-text-muted uppercase">Message</th>
-                    <th className="py-2 px-4 font-mono text-[9px] tracking-widest text-text-muted uppercase w-16">Read</th>
+                    <th className="py-2 px-4 font-mono text-[9px] tracking-widest text-text-muted uppercase w-32">{t("admin.track.chat.timeHeader")}</th>
+                    <th className="py-2 px-4 font-mono text-[9px] tracking-widest text-text-muted uppercase w-24">{t("admin.track.chat.fromHeader")}</th>
+                    <th className="py-2 px-4 font-mono text-[9px] tracking-widest text-text-muted uppercase">{t("admin.track.chat.messageHeader")}</th>
+                    <th className="py-2 px-4 font-mono text-[9px] tracking-widest text-text-muted uppercase w-16">{t("admin.track.chat.readHeader")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1216,15 +1221,15 @@ function ChatTab() {
 
           <div className="px-4 md:px-5 py-2.5 border-t border-bg-border shrink-0">
             <div className="font-mono text-[9px] text-text-muted">
-              View only — replies are sent via the client portal or developer chat interface.
+              {t("admin.track.chat.viewOnly")}
             </div>
           </div>
         </div>
       ) : (
         <div className="hidden md:flex flex-1 items-center justify-center">
           <div className="text-center">
-            <div className="font-mono text-[10px] text-text-muted tracking-widest uppercase">Select a conversation</div>
-            <div className="font-mono text-[9px] text-text-muted opacity-60 mt-1">Click a chat to view the message table</div>
+            <div className="font-mono text-[10px] text-text-muted tracking-widest uppercase">{t("admin.track.chat.selectConversation")}</div>
+            <div className="font-mono text-[9px] text-text-muted opacity-60 mt-1">{t("admin.track.chat.selectConversationHint")}</div>
           </div>
         </div>
       )}
@@ -1236,20 +1241,21 @@ function ChatTab() {
 // Root page — tab container
 // ══════════════════════════════════════════════════════════════════════════════
 export default function AdminTrackPage() {
+  const t = useT();
   const [tab, setTab] = useState<"analytics" | "users" | "chat">("analytics");
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <div className="sticky top-0 z-10 bg-bg-base border-b border-bg-border px-4 md:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
         <div>
-          <h1 className="font-display text-xl font-black text-text-primary tracking-tight">Track</h1>
-          <p className="font-mono text-[10px] text-text-muted mt-0.5">Analytics · Real-time visitors · User management · Chat logs</p>
+          <h1 className="font-display text-xl font-black text-text-primary tracking-tight">{t("admin.track.heading")}</h1>
+          <p className="font-mono text-[10px] text-text-muted mt-0.5">{t("admin.track.subtitle")}</p>
         </div>
         <div className="flex border border-bg-border overflow-hidden self-start sm:self-auto">
-          {(["analytics", "users", "chat"] as const).map(t => (
-            <button key={t} onClick={() => setTab(t)}
-              className={`px-4 sm:px-5 py-2.5 min-h-[40px] font-mono text-[10px] tracking-widest uppercase transition-colors ${tab === t ? "bg-cyan-primary text-bg-base" : "text-text-muted hover:text-text-primary hover:bg-bg-card"}`}>
-              {t}
+          {(["analytics", "users", "chat"] as const).map(tabItem => (
+            <button key={tabItem} onClick={() => setTab(tabItem)}
+              className={`px-4 sm:px-5 py-2.5 min-h-[40px] font-mono text-[10px] tracking-widest uppercase transition-colors ${tab === tabItem ? "bg-cyan-primary text-bg-base" : "text-text-muted hover:text-text-primary hover:bg-bg-card"}`}>
+              {t(`admin.track.tabs.${tabItem}`)}
             </button>
           ))}
         </div>

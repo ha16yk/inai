@@ -35,7 +35,7 @@ export async function GET() {
   const svc = getSvcClient();
   const { data, error } = await svc
     .from("profiles")
-    .select("*")
+    .select("id, full_name, company_name, industry, phone, role")
     .eq("id", user.id)
     .single();
 

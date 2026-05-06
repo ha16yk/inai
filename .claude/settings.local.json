@@ -51,7 +51,10 @@
       "mcp__plugin_vercel-plugin_vercel__check_domain_availability_and_price",
       "Bash(sudo rm *)",
       "Bash(mkdir -p /home/hayk/inai/frontend/app/api/admin/solutions/\\\\[id\\\\])",
-      "Bash(mkdir -p \"/home/hayk/inai/frontend/app/admin/solutions/[id]/edit\")"
+      "Bash(mkdir -p \"/home/hayk/inai/frontend/app/admin/solutions/[id]/edit\")",
+      "Skill(update-config)",
+      "mcp__supabase__get_project",
+      "mcp__supabase__get_advisors"
     ]
   }
 }

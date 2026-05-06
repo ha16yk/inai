@@ -29,19 +29,10 @@ export async function GET() {
 
   const { data: profile } = await svc
     .from("profiles")
-    .select("assigned_developer_id")
+    .select("assigned_developer_id, developer:profiles!assigned_developer_id(id, full_name)")
     .eq("id", user.id)
     .single();
 
-  if (!profile?.assigned_developer_id) {
-    return NextResponse.json(null);
-  }
-
-  const { data: dev } = await svc
-    .from("profiles")
-    .select("id, full_name")
-    .eq("id", profile.assigned_developer_id)
-    .single();
-
-  return NextResponse.json(dev ?? null);
+  if (!profile?.assigned_developer_id) return NextResponse.json(null);
+  return NextResponse.json((profile as unknown as { developer: unknown }).developer ?? null);
 }

@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BracketLabel } from "@/components/ui/BracketLabel";
+import { useT } from "@/lib/i18n";
 
 interface Stats {
   clients: number;
-  activeTasks: number;    // client_tasks in_progress
-  myTasks: number;        // developer_tasks total
-  myDone: number;         // developer_tasks done
+  activeTasks: number;
+  myTasks: number;
+  myDone: number;
   unreadAdmin: number;
   unreadClients: number;
 }
@@ -36,11 +37,12 @@ const PRIORITY_COLOR: Record<string, string> = {
 };
 
 export default function DeveloperOverviewPage() {
-  const [stats, setStats]   = useState<Stats | null>(null);
-  const [tasks, setTasks]   = useState<RecentTask[]>([]);
+  const t = useT();
+  const [stats,   setStats]   = useState<Stats | null>(null);
+  const [tasks,   setTasks]   = useState<RecentTask[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Fetch all data in parallel immediately on mount — no waiting for useAuth state.
   useEffect(() => {
     Promise.all([
       fetch("/api/developer/clients").then(r => r.json()),
@@ -48,49 +50,57 @@ export default function DeveloperOverviewPage() {
       fetch("/api/developer/tasks").then(r => r.json()),
       fetch("/api/developer/admin-chat").then(r => r.json()),
     ]).then(([clients, clientTasks, myTasks, adminMsgs]) => {
-      const clientArr    = Array.isArray(clients)     ? clients     : [];
-      const ctArr        = Array.isArray(clientTasks) ? clientTasks : [];
-      const mtArr        = Array.isArray(myTasks)     ? myTasks     : [];
-      const adminArr     = Array.isArray(adminMsgs)   ? adminMsgs   : [];
+      const clientArr = Array.isArray(clients)     ? clients     : [];
+      const ctArr     = Array.isArray(clientTasks) ? clientTasks : [];
+      const mtArr     = Array.isArray(myTasks)     ? myTasks     : [];
+      const adminArr  = Array.isArray(adminMsgs)   ? adminMsgs   : [];
 
       const unreadAdmin   = adminArr.filter((m: { sender_role: string; read_at: string | null }) => m.sender_role === "admin" && !m.read_at).length;
       const unreadClients = clientArr.reduce((s: number, c: { unread: number }) => s + (c.unread ?? 0), 0);
 
       setStats({
         clients:       clientArr.length,
-        activeTasks:   ctArr.filter((t: { status: string }) => t.status === "in_progress").length,
+        activeTasks:   ctArr.filter((tk: { status: string }) => tk.status === "in_progress").length,
         myTasks:       mtArr.length,
-        myDone:        mtArr.filter((t: { status: string }) => t.status === "done").length,
+        myDone:        mtArr.filter((tk: { status: string }) => tk.status === "done").length,
         unreadAdmin,
         unreadClients,
       });
 
-      // Merge recent tasks (last 6)
       const combined: RecentTask[] = [
-        ...ctArr.slice(0, 4).map((t: { id: string; title: string; status: string; priority: string; due_date: string | null; profiles?: { full_name?: string | null; email?: string } | null }) => ({
-          id: t.id, title: t.title, status: t.status, priority: t.priority,
-          due_date: t.due_date, source: "client" as const,
-          client_name: t.profiles?.full_name ?? t.profiles?.email ?? null,
+        ...ctArr.slice(0, 4).map((tk: { id: string; title: string; status: string; priority: string; due_date: string | null; profiles?: { full_name?: string | null; email?: string } | null }) => ({
+          id: tk.id, title: tk.title, status: tk.status, priority: tk.priority,
+          due_date: tk.due_date, source: "client" as const,
+          client_name: tk.profiles?.full_name ?? tk.profiles?.email ?? null,
         })),
-        ...mtArr.slice(0, 4).map((t: { id: string; title: string; status: string; priority: string; due_date: string | null }) => ({
-          id: t.id, title: t.title, status: t.status, priority: t.priority,
-          due_date: t.due_date, source: "personal" as const,
+        ...mtArr.slice(0, 4).map((tk: { id: string; title: string; status: string; priority: string; due_date: string | null }) => ({
+          id: tk.id, title: tk.title, status: tk.status, priority: tk.priority,
+          due_date: tk.due_date, source: "personal" as const,
         })),
       ].slice(0, 6);
 
       setTasks(combined);
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }).catch((e: Error) => {
+      setLoadError(e.message || "Failed to load overview");
+      setLoading(false);
+    });
   }, []);
 
   return (
     <div className="p-8 max-w-5xl">
       <div className="pt-2 pb-8">
-        <BracketLabel variant="cyan">Developer</BracketLabel>
+        <BracketLabel variant="cyan">{t("developer.badge")}</BracketLabel>
         <h1 className="font-display text-3xl font-black text-text-primary tracking-tight mt-2">
-          Overview
+          {t("developer.overview")}
         </h1>
       </div>
+
+      {loadError && !loading && (
+        <div className="mb-6 px-4 py-3 border border-red-500/30 bg-red-500/5 font-mono text-xs text-red-400">
+          {loadError}
+        </div>
+      )}
 
       {loading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
@@ -103,12 +113,12 @@ export default function DeveloperOverviewPage() {
           {/* KPI cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
             {[
-              { label: "Assigned Clients",  value: stats?.clients ?? 0,       color: "text-cyan-primary",  href: "/developer/clients"    },
-              { label: "Active Client Tasks",value: stats?.activeTasks ?? 0,  color: "text-violet-400",    href: "/developer/clients"    },
-              { label: "My Tasks",           value: stats?.myTasks ?? 0,       color: "text-text-primary",  href: "/developer/tasks"      },
-              { label: "Completed",          value: stats?.myDone ?? 0,        color: "text-green-400",     href: "/developer/tasks"      },
-              { label: "Unread (Clients)",   value: stats?.unreadClients ?? 0, color: stats?.unreadClients ? "text-orange-400" : "text-text-primary", href: "/developer/clients" },
-              { label: "Unread (Admin)",     value: stats?.unreadAdmin ?? 0,   color: stats?.unreadAdmin   ? "text-red-400"    : "text-text-primary", href: "/developer/admin-chat" },
+              { label: t("developer.kpi.assignedClients"),   value: stats?.clients ?? 0,       color: "text-cyan-primary", href: "/developer/clients"     },
+              { label: t("developer.kpi.activeClientTasks"), value: stats?.activeTasks ?? 0,   color: "text-violet-400",   href: "/developer/clients"     },
+              { label: t("developer.kpi.myTasks"),           value: stats?.myTasks ?? 0,        color: "text-text-primary", href: "/developer/tasks"       },
+              { label: t("developer.kpi.completed"),         value: stats?.myDone ?? 0,         color: "text-green-400",    href: "/developer/tasks"       },
+              { label: t("developer.kpi.unreadClients"),     value: stats?.unreadClients ?? 0,  color: stats?.unreadClients ? "text-orange-400" : "text-text-primary", href: "/developer/clients"    },
+              { label: t("developer.kpi.unreadAdmin"),       value: stats?.unreadAdmin ?? 0,    color: stats?.unreadAdmin   ? "text-red-400"    : "text-text-primary", href: "/developer/admin-chat" },
             ].map(({ label, value, color, href }) => (
               <Link key={label} href={href}
                 className="group p-5 bg-bg-card border border-bg-border hover:border-violet-400/30 transition-colors relative overflow-hidden"
@@ -123,35 +133,33 @@ export default function DeveloperOverviewPage() {
           {/* Recent tasks */}
           {tasks.length > 0 && (
             <section>
-              <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mb-3">Recent Tasks</div>
+              <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mb-3">{t("developer.recentTasks")}</div>
               <div className="flex flex-col gap-2">
-                {tasks.map(t => {
-                  const overdue = t.due_date && new Date(t.due_date) < new Date() && t.status !== "done";
+                {tasks.map(tk => {
+                  const overdue = tk.due_date && new Date(tk.due_date) < new Date() && tk.status !== "done";
                   return (
-                    <div key={t.id}
-                      className="flex items-center gap-3 p-3 bg-bg-card border border-bg-border"
-                    >
-                      <span className={`font-mono text-[8px] border px-1.5 py-0.5 shrink-0 ${STATUS_COLOR[t.status] ?? STATUS_COLOR.todo}`}>
-                        {t.status.replace("_", " ")}
+                    <div key={tk.id} className="flex items-center gap-3 p-3 bg-bg-card border border-bg-border">
+                      <span className={`font-mono text-[8px] border px-1.5 py-0.5 shrink-0 ${STATUS_COLOR[tk.status] ?? STATUS_COLOR.todo}`}>
+                        {tk.status.replace("_", " ")}
                       </span>
-                      <span className="flex-1 font-body text-sm text-text-primary truncate">{t.title}</span>
-                      {t.client_name && (
+                      <span className="flex-1 font-body text-sm text-text-primary truncate">{tk.title}</span>
+                      {tk.client_name && (
                         <span className="font-mono text-[9px] text-cyan-primary/70 shrink-0 hidden sm:block truncate max-w-28">
-                          {t.client_name}
+                          {tk.client_name}
                         </span>
                       )}
                       <span className={`font-mono text-[8px] border px-1.5 py-0.5 shrink-0 ${
-                        t.source === "client" ? "border-cyan-primary/20 text-cyan-primary/60" : "border-violet-400/20 text-violet-400/60"
+                        tk.source === "client" ? "border-cyan-primary/20 text-cyan-primary/60" : "border-violet-400/20 text-violet-400/60"
                       }`}>
-                        {t.source}
+                        {tk.source}
                       </span>
-                      {t.due_date && (
+                      {tk.due_date && (
                         <span className={`font-mono text-[8px] shrink-0 hidden sm:block ${overdue ? "text-red-400" : "text-text-muted"}`}>
-                          {overdue ? "overdue" : new Date(t.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          {overdue ? t("developer.overdue") : new Date(tk.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                         </span>
                       )}
-                      <span className={`font-mono text-[8px] shrink-0 ${PRIORITY_COLOR[t.priority]}`}>
-                        {t.priority}
+                      <span className={`font-mono text-[8px] shrink-0 ${PRIORITY_COLOR[tk.priority]}`}>
+                        {tk.priority}
                       </span>
                     </div>
                   );
@@ -162,13 +170,13 @@ export default function DeveloperOverviewPage() {
 
           {/* Quick links */}
           <section>
-            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mb-3">Quick Access</div>
+            <div className="font-mono text-[9px] text-text-muted uppercase tracking-widest mb-3">{t("developer.quickAccess")}</div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
-                { href: "/developer/clients",    label: "Client Chats",  icon: "◑", color: "text-cyan-primary"  },
-                { href: "/developer/tasks",      label: "My Tasks",      icon: "◫", color: "text-violet-400"    },
-                { href: "/developer/admin-chat", label: "Admin Chat",    icon: "◉", color: "text-orange-400"    },
-                { href: "/developer/profile",    label: "My Profile",    icon: "◌", color: "text-text-secondary" },
+                { href: "/developer/clients",    label: t("developer.links.clientChats"), icon: "◑", color: "text-cyan-primary"  },
+                { href: "/developer/tasks",      label: t("developer.links.myTasks"),     icon: "◫", color: "text-violet-400"    },
+                { href: "/developer/admin-chat", label: t("developer.links.adminChat"),   icon: "◉", color: "text-orange-400"    },
+                { href: "/developer/profile",    label: t("developer.links.myProfile"),   icon: "◌", color: "text-text-secondary" },
               ].map(({ href, label, icon, color }) => (
                 <Link key={href} href={href}
                   className="flex items-center gap-3 p-4 bg-bg-surface border border-bg-border hover:border-violet-400/30 transition-colors group"

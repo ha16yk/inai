@@ -33,7 +33,8 @@ export async function GET(req: NextRequest) {
   let query = supabase
     .from("leads")
     .select("id, name, email, company, phone, status, qualification_score, source, follow_up_count, created_at, message")
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(200);
 
   if (safeStatus) query = query.eq("status", safeStatus);
   if (q) {

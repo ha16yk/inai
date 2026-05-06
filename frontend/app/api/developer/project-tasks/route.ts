@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await db
     .from("tasks")
-    .select("*")
+    .select("id, project_id, title, description, status, priority, position, assigned_to, due_date, created_at")
     .eq("project_id", projectId)
     .order("position", { ascending: true })
     .order("created_at", { ascending: true });

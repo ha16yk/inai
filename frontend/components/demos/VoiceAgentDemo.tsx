@@ -93,6 +93,7 @@ export function VoiceAgentDemo() {
   const [input, setInput]   = useState("");
   const [typing, setTyping] = useState(false);
   const [callState, setCallState] = useState<CallState>("idle");
+  const [callError, setCallError] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<string>("");
   const [agentSpeaking, setAgentSpeaking] = useState(false);
   const [retellAvailable, setRetellAvailable] = useState<boolean | null>(null);
@@ -108,14 +109,10 @@ export function VoiceAgentDemo() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, typing]);
 
-  // Check if Retell is configured (ping without actually creating a call)
+  // Lightweight availability check — no real Retell call created
   useEffect(() => {
-    fetch("/api/retell/register-call", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ agentType: "sales" }),
-    })
-      .then((r) => { setRetellAvailable(r.status !== 503); })
+    fetch("/api/retell/register-call")
+      .then((r) => { setRetellAvailable(r.ok); })
       .catch(() => setRetellAvailable(false));
   }, []);
 
@@ -156,37 +153,89 @@ export function VoiceAgentDemo() {
 
   const startCall = useCallback(async () => {
     setCallState("connecting");
+    setCallError(null);
     setTranscript("");
     setCallSeconds(0);
     setIsGuestCall(false);
+
+    // Tear down any previous client instance before starting a new call —
+    // a stale client from a failed attempt can re-emit its old "error" event
+    // and surface a misleading "Error starting call" message.
+    if (retellRef.current) {
+      try { retellRef.current.stopCall(); } catch { /* ignore */ }
+      retellRef.current = null;
+    }
+
+    // Step 1 — Request microphone permission. WebRTC silently fails if mic
+    // permission hasn't been granted yet.
+    console.log("[retell] Step 1: Requesting microphone…");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      console.log("[retell] Step 1: ✓ microphone granted");
+    } catch (err) {
+      console.error("[retell] Step 1: ✗ microphone denied", err);
+      setCallError("Microphone access denied. Please allow microphone in your browser and try again.");
+      setCallState("error");
+      setTimeout(() => { setCallState("idle"); setCallError(null); }, 5000);
+      return;
+    }
+
+    // Step 2 — Create the web call server-side and get an access token
+    console.log("[retell] Step 2: Creating web call for agentType=", agent);
+    let accessToken: string;
+    let isGuestCall = false;
     try {
       const res = await fetch("/api/retell/register-call", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentType: agent }),
       });
+      console.log("[retell] Step 3: API response status:", res.status);
       const data = await res.json() as { accessToken?: string; error?: string; isGuestCall?: boolean };
-      if (!data.accessToken) throw new Error(data.error ?? "No access token");
+      console.log("[retell] Step 4: got access_token:", !!data.accessToken, "guest:", data.isGuestCall);
+      if (!data.accessToken) {
+        console.warn("[retell] register-call: no access token returned. error=", data.error);
+        setCallError(data.error ?? "Could not get call token");
+        setCallState("error");
+        setTimeout(() => { setCallState("idle"); setCallError(null); }, 5000);
+        return;
+      }
+      accessToken = data.accessToken;
+      isGuestCall = data.isGuestCall ?? false;
+    } catch (err) {
+      console.error("[retell] Step 2/3: ✗ register-call fetch failed", err);
+      setCallError("Could not reach server — check your connection.");
+      setCallState("error");
+      setTimeout(() => { setCallState("idle"); setCallError(null); }, 5000);
+      return;
+    }
 
-      const guest = data.isGuestCall ?? false;
-      setIsGuestCall(guest);
+    setIsGuestCall(isGuestCall);
 
-      const { RetellWebClient } = await import("retell-client-js-sdk");
-      const client = new RetellWebClient() as unknown as RetellWebClientType;
-      retellRef.current = client;
+    // Step 5 — Initialize the Retell SDK and open the LiveKit signaling
+    // WebSocket. The SDK resolves startCall() before the WebSocket is
+    // actually connected, so we gate on the events to know whether
+    // signaling actually established.
+    console.log("[retell] Step 5: importing SDK and starting client…");
+    const { RetellWebClient } = await import("retell-client-js-sdk");
+    const client = new RetellWebClient() as unknown as RetellWebClientType;
+    retellRef.current = client;
 
+    await new Promise<void>((resolve) => {
       client.on("call_started", () => {
+        console.log("[retell] Step 6: ✓ call started");
         setCallState("active");
-        // Start per-second timer for guest countdown
-        timerRef.current = setInterval(() => {
-          setCallSeconds((s) => s + 1);
-        }, 1000);
+        timerRef.current = setInterval(() => setCallSeconds((s) => s + 1), 1000);
+        resolve();
       });
       client.on("call_ended", () => {
+        console.log("[retell] call ended");
         setCallState("idle");
         setAgentSpeaking(false);
         setCallSeconds(0);
         if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+        resolve();
       });
       client.on("agent_start_talking", () => setAgentSpeaking(true));
       client.on("agent_stop_talking",  () => setAgentSpeaking(false));
@@ -197,13 +246,37 @@ export function VoiceAgentDemo() {
           setTranscript(`${last.role === "agent" ? AGENTS[agent].name : "You"}: ${last.content}`);
         }
       });
-      client.on("error", () => setCallState("error"));
+      client.on("error", (e: unknown) => {
+        // SDK emits opaque strings like "Error starting call" or
+        // "could not establish signal connection: Failed to fetch".
+        // The latter is almost always CSP blocking the LiveKit WebSocket.
+        const raw = e instanceof Error ? e.message : String(e ?? "");
+        console.error("[retell] Step 6: ✗ SDK error:", raw);
+        const lower = raw.toLowerCase();
+        let msg: string;
+        if (lower.includes("signal") || lower.includes("failed to fetch")) {
+          msg = "Voice server unreachable — your network or browser is blocking the connection. Disable ad blockers / VPN and try again.";
+        } else if (lower.includes("microphone") || lower.includes("permission")) {
+          msg = "Microphone access required. Please allow microphone in your browser.";
+        } else {
+          msg = raw || "Connection failed — please try again.";
+        }
+        setCallError(msg);
+        setCallState("error");
+        setTimeout(() => { setCallState("idle"); setCallError(null); }, 6000);
+        resolve();
+      });
 
-      await client.startCall({ accessToken: data.accessToken });
-    } catch {
-      setCallState("error");
-      setTimeout(() => setCallState("idle"), 3000);
-    }
+      // startCall itself can throw synchronously on very old browsers
+      client.startCall({ accessToken }).catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : "Failed to start call";
+        console.error("[retell] Step 5: ✗ startCall threw:", err);
+        setCallError(msg);
+        setCallState("error");
+        setTimeout(() => { setCallState("idle"); setCallError(null); }, 5000);
+        resolve();
+      });
+    });
   }, [agent]);
 
   // Auto-end guest call at 60 seconds (Retell also enforces this server-side)
@@ -438,14 +511,19 @@ export function VoiceAgentDemo() {
 
           {/* Status */}
           <div className="flex flex-col items-center gap-2">
-            <span className="font-mono text-[11px] tracking-widest uppercase" style={{
-              color: callState === "active" ? agentInfo.color : callState === "error" ? "#ef4444" : "#6b7280"
-            }}>
+            <span
+              className={`font-mono text-[11px] tracking-widest text-center max-w-xs ${callState !== "error" || !callError ? "uppercase" : ""}`}
+              style={{ color: callState === "active" ? agentInfo.color : callState === "error" ? "#ef4444" : "#6b7280" }}
+            >
               {callState === "idle"       && "Click mic to start voice call"}
               {callState === "connecting" && "Connecting to agent..."}
               {callState === "active"     && (agentSpeaking ? `${agentInfo.name} is speaking...` : "Listening...")}
               {callState === "ending"     && "Ending call..."}
-              {callState === "error"      && (retellAvailable === false ? "Voice not configured — add RETELL_API_KEY" : "Connection failed")}
+              {callState === "error"      && (
+                retellAvailable === false
+                  ? "Voice not configured — add RETELL_API_KEY"
+                  : callError ?? "Connection failed — please try again"
+              )}
             </span>
 
             {/* Guest countdown timer */}

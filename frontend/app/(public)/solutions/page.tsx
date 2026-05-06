@@ -8,6 +8,7 @@ import { Footer } from "@/components/layout/Footer";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { Button } from "@/components/ui/Button";
 import { Card3D } from "@/components/ui/Card3D";
+import { useT } from "@/lib/i18n/context";
 import {
   SOLUTIONS,
   CATEGORY_META,
@@ -44,6 +45,7 @@ function ComplexityDots({ value }: { value: number }) {
 }
 
 export default function SolutionsPage() {
+  const t = useT();
   const [activeCategory, setActiveCategory] = useState<Category | "all">("all");
   const [query, setQuery] = useState("");
 
@@ -68,21 +70,21 @@ export default function SolutionsPage() {
           <div className="max-w-7xl mx-auto flex flex-col gap-10 md:gap-14">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-10">
               <div className="flex flex-col gap-5 max-w-2xl">
-                <BracketLabel variant="cyan">Solutions Catalog</BracketLabel>
+                <BracketLabel variant="cyan">{t("solutions.badge")}</BracketLabel>
                 <h1 className="font-display text-[clamp(2.4rem,5vw,4.5rem)] font-black tracking-tight text-text-primary leading-none">
-                  6 AI Solutions.<br />
-                  <span className="text-cyan-primary">Built for Business.</span>
+                  {t("solutions.headline")}<br />
+                  <span className="text-cyan-primary">{t("solutions.headlineAccent")}</span>
                 </h1>
                 <p className="font-body text-sm text-text-secondary leading-relaxed max-w-lg">
-                  Every solution is production-ready and customised to your stack in weeks — not months. Not sure which fits you? Let our AI find it.
+                  {t("solutions.sub")}
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row gap-3 shrink-0 w-full lg:w-auto">
                 <Link href="/discover" className="w-full sm:w-auto">
-                  <Button variant="outlined" size="md" className="w-full sm:w-auto">Find My Solution →</Button>
+                  <Button variant="outlined" size="md" className="w-full sm:w-auto">{t("solutions.findSolution")}</Button>
                 </Link>
                 <Link href="/book-demo" className="w-full sm:w-auto">
-                  <Button variant="filled" size="md" className="w-full sm:w-auto">Book a Discovery Call →</Button>
+                  <Button variant="filled" size="md" className="w-full sm:w-auto">{t("solutions.bookCall")}</Button>
                 </Link>
               </div>
             </div>
@@ -90,10 +92,10 @@ export default function SolutionsPage() {
             {/* Stats strip */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-bg-border">
               {[
-                { value: "6",       label: "Curated AI Solutions" },
-                { value: "6",       label: "AI Categories"        },
-                { value: "2–8 wks", label: "Average Deploy Time"  },
-                { value: "24 hrs",  label: "Quote Turnaround"     },
+                { value: "6",       label: t("solutions.stats.solutions") },
+                { value: "6",       label: t("solutions.stats.categories") },
+                { value: "2–8 wks", label: t("solutions.stats.deploy")    },
+                { value: "24 hrs",  label: t("solutions.stats.quote")     },
               ].map(({ value, label }) => (
                 <div key={label} className="bg-bg-base px-6 py-5 flex flex-col gap-1">
                   <span className="font-mono text-2xl font-black text-cyan-primary tabular-nums">{value}</span>
@@ -106,7 +108,7 @@ export default function SolutionsPage() {
 
         {/* Catalog */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 md:py-12 flex flex-col gap-6 md:gap-8">
-          <BracketLabel variant="default">Browse Solutions</BracketLabel>
+          <BracketLabel variant="default">{t("solutions.browse")}</BracketLabel>
 
           {/* Filters */}
           <div className="flex flex-col gap-5 pb-8 border-b border-bg-border">
@@ -115,7 +117,7 @@ export default function SolutionsPage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name or description..."
+                placeholder={t("solutions.searchPlaceholder")}
                 className="w-full bg-bg-card border border-bg-border focus:border-cyan-primary/60 outline-none px-4 py-2.5 pl-9 font-body text-base text-text-primary placeholder:text-text-muted transition-colors duration-200 min-h-[44px]"
               />
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-sm">⌕</span>
@@ -130,7 +132,7 @@ export default function SolutionsPage() {
                     : "border-bg-border text-text-muted hover:border-text-muted"
                 }`}
               >
-                All (6)
+                {t("solutions.allCount")}
               </button>
               {CATEGORIES.map(([slug, meta]) => (
                 <button
@@ -152,14 +154,14 @@ export default function SolutionsPage() {
           {/* Results count */}
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10px] text-text-muted tracking-widest uppercase">
-              {filtered.length} solutions found
+              {filtered.length} {t("solutions.count")}
             </span>
             {(activeCategory !== "all" || query) && (
               <button
                 onClick={() => { setActiveCategory("all"); setQuery(""); }}
                 className="font-mono text-[9px] text-text-muted hover:text-text-primary tracking-widest uppercase transition-colors"
               >
-                Clear filters ×
+                {t("solutions.clearFilters")}
               </button>
             )}
           </div>
@@ -173,12 +175,12 @@ export default function SolutionsPage() {
                 animate={{ opacity: 1 }}
                 className="py-24 text-center"
               >
-                <p className="font-mono text-sm text-text-muted">No solutions match your filters.</p>
+                <p className="font-mono text-sm text-text-muted">{t("solutions.noMatch")}</p>
                 <button
                   onClick={() => { setActiveCategory("all"); setQuery(""); }}
                   className="mt-4 font-mono text-[10px] text-cyan-primary hover:text-text-primary tracking-widest uppercase transition-colors"
                 >
-                  Clear filters →
+                  {t("solutions.clearFiltersLink")}
                 </button>
               </motion.div>
             ) : (
@@ -197,7 +199,6 @@ export default function SolutionsPage() {
                       <Card3D accent={cat.accent} className="h-full">
                         <Link
                           href={`/solutions/${s.slug}`}
-                          data-cursor="view"
                           className="group relative bg-bg-base hover:bg-bg-card transition-colors duration-300 flex flex-col gap-5 p-7 h-full border border-bg-border"
                         >
                           <div
@@ -209,7 +210,7 @@ export default function SolutionsPage() {
                               className="absolute top-3 right-3 font-mono text-[8px] tracking-widest px-2 py-0.5 border"
                               style={{ color: cat.accent, borderColor: `${cat.accent}40`, background: `${cat.accent}10` }}
                             >
-                              FEATURED
+                              {t("solutions.featured")}
                             </div>
                           )}
                           <span
@@ -238,12 +239,12 @@ export default function SolutionsPage() {
                           </div>
                           <div className="flex items-center justify-between pt-4 border-t border-bg-border/40">
                             <div className="flex flex-col gap-1">
-                              <span className="font-mono text-[8px] text-text-muted tracking-widest uppercase">Complexity</span>
+                              <span className="font-mono text-[8px] text-text-muted tracking-widest uppercase">{t("solutions.complexity")}</span>
                               <ComplexityDots value={s.complexity} />
                             </div>
                             <div className="flex flex-col gap-1 text-right">
-                              <span className="font-mono text-[8px] text-text-muted tracking-widest uppercase">Pricing</span>
-                              <span className="font-mono text-[10px] text-cyan-primary">Custom</span>
+                              <span className="font-mono text-[8px] text-text-muted tracking-widest uppercase">{t("solutions.pricing")}</span>
+                              <span className="font-mono text-[10px] text-cyan-primary">{t("solutions.custom")}</span>
                             </div>
                           </div>
                           <p className="font-body text-[10px] text-text-muted leading-snug italic">{s.roi_estimate}</p>
@@ -260,30 +261,30 @@ export default function SolutionsPage() {
           <div className="mt-8 py-20 border-t border-bg-border">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-px bg-bg-border">
               <div className="bg-bg-base p-6 md:p-10 flex flex-col gap-5">
-                <BracketLabel variant="cyan">Not sure which fits you?</BracketLabel>
+                <BracketLabel variant="cyan">{t("solutions.cta.notSure")}</BracketLabel>
                 <h2 className="font-display text-2xl font-black text-text-primary leading-tight">
-                  Let AI Find Your Match
+                  {t("solutions.cta.findMatch")}
                 </h2>
                 <p className="font-body text-sm text-text-secondary leading-relaxed max-w-sm">
-                  Answer 20 questions about your business. Our AI will identify the exact solutions — or custom build — that fit your situation.
+                  {t("solutions.cta.findMatchSub")}
                 </p>
                 <div>
                   <Link href="/discover">
-                    <Button variant="filled" size="md">Start AI Discovery →</Button>
+                    <Button variant="filled" size="md">{t("solutions.cta.startDiscovery")}</Button>
                   </Link>
                 </div>
               </div>
               <div className="bg-bg-base p-6 md:p-10 flex flex-col gap-5">
-                <BracketLabel variant="default">Already know what you want?</BracketLabel>
+                <BracketLabel variant="default">{t("solutions.cta.knowWhat")}</BracketLabel>
                 <h2 className="font-display text-2xl font-black text-text-primary leading-tight">
-                  Get a Custom Quote
+                  {t("solutions.cta.getQuote")}
                 </h2>
                 <p className="font-body text-sm text-text-secondary leading-relaxed max-w-sm">
-                  Pick any solution and we&apos;ll send you a detailed scope and custom quote within 24 hours.
+                  {t("solutions.cta.getQuoteSub")}
                 </p>
                 <div>
                   <Link href="/book-demo">
-                    <Button variant="outlined" size="md">Request a Quote →</Button>
+                    <Button variant="outlined" size="md">{t("solutions.cta.requestQuote")}</Button>
                   </Link>
                 </div>
               </div>

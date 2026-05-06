@@ -6,6 +6,7 @@ import { BracketLabel } from "@/components/ui/BracketLabel";
 import { Button } from "@/components/ui/Button";
 import { apiFetch } from "@/lib/api/client";
 import type { InvoiceStatus } from "@/lib/types/entities";
+import { useT } from "@/lib/i18n";
 
 interface Invoice {
   id: string;
@@ -21,13 +22,6 @@ interface Invoice {
   created_at: string;
 }
 
-const STATUS_LABEL: Record<InvoiceStatus, string> = {
-  draft:          "Draft",
-  sent:           "Awaiting Payment",
-  pending_review: "Under Review",
-  paid:           "Paid",
-  overdue:        "Overdue",
-};
 
 const STATUS_COLOR: Record<InvoiceStatus, string> = {
   draft:          "text-text-muted",
@@ -35,6 +29,7 @@ const STATUS_COLOR: Record<InvoiceStatus, string> = {
   pending_review: "text-orange-400",
   paid:           "text-emerald-400",
   overdue:        "text-red-400",
+  cancelled:      "text-text-muted line-through",
 };
 
 function fmtDate(s: string | null) {
@@ -52,15 +47,24 @@ function fmtPeriod(start: string, end: string) {
 }
 
 export default function BillingPage() {
+  const t = useT();
+  const STATUS_LABEL: Record<InvoiceStatus, string> = {
+    draft:          t("dashboard.invoiceStatuses.draft"),
+    sent:           t("dashboard.invoiceStatuses.sent"),
+    pending_review: t("dashboard.invoiceStatuses.pending_review"),
+    paid:           t("dashboard.invoiceStatuses.paid"),
+    overdue:        t("dashboard.invoiceStatuses.overdue"),
+    cancelled:      t("dashboard.invoiceStatuses.cancelled"),
+  };
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading,  setLoading]  = useState(true);
   const [error,    setError]    = useState<string | null>(null);
 
   useEffect(() => {
-    apiFetch("/api/client/overview")
+    apiFetch("/api/client/invoices")
       .then(r => r.json())
-      .then((d: { invoices?: Invoice[] }) => {
-        setInvoices(d.invoices ?? []);
+      .then((d: Invoice[]) => {
+        setInvoices(Array.isArray(d) ? d : []);
         setLoading(false);
       })
       .catch((e: Error) => {
@@ -75,9 +79,9 @@ export default function BillingPage() {
   return (
     <div className="p-4 md:p-8 max-w-4xl mx-auto">
       <div className="pt-4 pb-8 flex flex-col gap-2">
-        <BracketLabel variant="default">Billing</BracketLabel>
+        <BracketLabel variant="default">{t("dashboard.billing.badge")}</BracketLabel>
         <h1 className="font-display text-2xl md:text-3xl font-black text-text-primary tracking-tight">
-          Invoices & Payments
+          {t("dashboard.billing.heading")}
         </h1>
       </div>
 
@@ -92,15 +96,15 @@ export default function BillingPage() {
         <div className="mb-8 p-4 border border-yellow-500/30 bg-yellow-500/5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <span className="font-mono text-[10px] text-yellow-400 tracking-widest uppercase block mb-1">
-              Payment Due
+              {t("dashboard.paymentDue")}
             </span>
             <span className="font-body text-sm text-text-primary">
-              You have <strong>{unpaid.length}</strong> unpaid invoice{unpaid.length > 1 ? "s" : ""} totalling{" "}
+              {t("dashboard.billing.youHave")} <strong>{unpaid.length}</strong> {unpaid.length > 1 ? t("dashboard.billing.unpaidInvoices") : t("dashboard.billing.unpaidInvoice")} {t("dashboard.billing.totalling")}{" "}
               <strong className="text-yellow-400">{totalUnpaid.toLocaleString()} AMD</strong>.
             </span>
           </div>
           <Link href={`/dashboard/billing/pay/${unpaid[0].id}`}>
-            <Button variant="filled" size="sm">Pay Now →</Button>
+            <Button variant="filled" size="sm">{t("dashboard.payNow")}</Button>
           </Link>
         </div>
       )}
@@ -113,9 +117,9 @@ export default function BillingPage() {
         </div>
       ) : invoices.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-bg-border">
-          <p className="font-body text-sm text-text-secondary">No invoices yet.</p>
+          <p className="font-body text-sm text-text-secondary">{t("dashboard.noInvoices")}</p>
           <p className="font-mono text-[10px] text-text-muted mt-1 tracking-widest">
-            Invoices appear here once your project is live.
+            {t("dashboard.billing.noInvoicesNote")}
           </p>
         </div>
       ) : (
@@ -142,7 +146,7 @@ export default function BillingPage() {
                   </span>
                   {inv.due_date && (
                     <span className={`font-mono text-[10px] ${isOverdue ? "text-red-400" : "text-text-muted"}`}>
-                      Due: {fmtDate(inv.due_date)}{isOverdue && " — OVERDUE"}
+                      {t("dashboard.due")} {fmtDate(inv.due_date)}{isOverdue && ` — ${t("dashboard.billing.overdue")}`}
                     </span>
                   )}
                 </div>
@@ -161,17 +165,17 @@ export default function BillingPage() {
                 <div className="flex items-center gap-2 shrink-0 flex-wrap">
                   {inv.pdf_url && (
                     <a href={inv.pdf_url} target="_blank" rel="noopener noreferrer">
-                      <Button variant="outlined" size="sm">PDF</Button>
+                      <Button variant="outlined" size="sm">{t("dashboard.billing.pdf")}</Button>
                     </a>
                   )}
                   {(status === "sent" || status === "overdue") && (
                     <Link href={`/dashboard/billing/pay/${inv.id}`}>
-                      <Button variant="filled" size="sm">Pay →</Button>
+                      <Button variant="filled" size="sm">{t("dashboard.billing.pay")}</Button>
                     </Link>
                   )}
                   {status === "pending_review" && (
                     <Link href={`/dashboard/billing/pay/${inv.id}`}>
-                      <Button variant="outlined" size="sm">Update proof</Button>
+                      <Button variant="outlined" size="sm">{t("dashboard.updateProof")}</Button>
                     </Link>
                   )}
                 </div>

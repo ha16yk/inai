@@ -1,26 +1,31 @@
+"use client";
+
 import Link from "next/link";
 import { BracketLabel } from "@/components/ui/BracketLabel";
-
-const LINKS: Record<string, { label: string; href: string }[]> = {
-  "Platform": [
-    { label: "Solutions",    href: "/solutions" },
-    { label: "Discover",     href: "/discover"  },
-    { label: "Book Demo",    href: "/book-demo" },
-    { label: "Roadmap",      href: "/roadmap"   },
-  ],
-  "Company": [
-    { label: "About",            href: "/about"    },
-    { label: "Careers",          href: "/careers"  },
-    { label: "Book a Demo",      href: "/book-demo" },
-    { label: "Referral Program", href: "/referral" },
-  ],
-  "Legal": [
-    { label: "Privacy Policy",   href: "/privacy" },
-    { label: "Terms of Service", href: "/terms"   },
-  ],
-};
+import { useT } from "@/lib/i18n";
 
 export function Footer() {
+  const t = useT();
+
+  const LINKS: Record<string, { label: string; href: string }[]> = {
+    [t("footer.sections.platform")]: [
+      { label: t("footer.links.solutions"), href: "/solutions" },
+      { label: t("footer.links.discover"),  href: "/discover"  },
+      { label: t("footer.links.bookDemo"),  href: "/book-demo" },
+      { label: t("footer.links.roadmap"),   href: "/roadmap"   },
+    ],
+    [t("footer.sections.company")]: [
+      { label: t("footer.links.about"),    href: "/about"    },
+      { label: t("footer.links.careers"),  href: "/careers"  },
+      { label: t("footer.links.bookADemo"), href: "/book-demo" },
+      { label: t("footer.links.referral"), href: "/referral" },
+    ],
+    [t("footer.sections.legal")]: [
+      { label: t("footer.links.privacy"), href: "/privacy" },
+      { label: t("footer.links.terms"),   href: "/terms"   },
+    ],
+  };
+
   return (
     <footer className="border-t border-bg-border bg-bg-base">
       <div className="max-w-7xl mx-auto px-6 py-12 md:py-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10 lg:gap-12">
@@ -31,18 +36,18 @@ export function Footer() {
               INAI
             </span>
             <span className="font-mono text-[10px] tracking-[0.25em] text-text-muted uppercase">
-              [ AI Solutions Platform ]
+              [ {t("footer.tagline")} ]
             </span>
           </div>
 
           <p className="font-body text-xs text-text-secondary leading-relaxed max-w-xs">
-            34+ ready-to-deploy AI solutions for Armenian and international businesses. Book a call. Get built.
+            {t("footer.description")}
           </p>
 
           <div className="font-mono text-[10px] text-text-muted leading-relaxed tracking-widest mt-auto">
             <div>40.1872° N</div>
             <div>44.5152° E</div>
-            <div className="mt-1 text-text-muted/50">YEREVAN, AM</div>
+            <div className="mt-1 text-text-muted/50">{t("footer.coords")}</div>
           </div>
         </div>
 
@@ -72,7 +77,7 @@ export function Footer() {
       <div className="border-t border-bg-border/50">
         <div className="max-w-7xl mx-auto px-6 py-4">
           <span className="font-mono text-[10px] text-text-muted tracking-widest">
-            © {new Date().getFullYear()} INAI. ALL RIGHTS RESERVED.
+            © {new Date().getFullYear()} INAI. {t("footer.copyright")}
           </span>
         </div>
       </div>

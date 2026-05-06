@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { Button } from "@/components/ui/Button";
+import { useT } from "@/lib/i18n";
 
 interface ClientProfile {
   id: string;
@@ -41,17 +43,17 @@ interface Message {
   profiles: { email: string; full_name: string | null } | null;
 }
 
-const STATUS_META = {
-  todo:        { label: "To Do",       color: "#6b7280", bg: "bg-gray-500/10",    text: "text-gray-400",   border: "border-gray-500/30" },
-  in_progress: { label: "In Progress", color: "#facc15", bg: "bg-yellow-500/10",  text: "text-yellow-400", border: "border-yellow-500/30" },
-  review:      { label: "Review",      color: "#f97316", bg: "bg-orange-500/10",  text: "text-orange-400", border: "border-orange-500/30" },
-  done:        { label: "Done",        color: "#00d4d0", bg: "bg-cyan-500/10",    text: "text-cyan-primary",border: "border-cyan-500/30" },
+const STATUS_STYLE = {
+  todo:        { color: "#6b7280", bg: "bg-gray-500/10",    text: "text-gray-400",   border: "border-gray-500/30" },
+  in_progress: { color: "#facc15", bg: "bg-yellow-500/10",  text: "text-yellow-400", border: "border-yellow-500/30" },
+  review:      { color: "#f97316", bg: "bg-orange-500/10",  text: "text-orange-400", border: "border-orange-500/30" },
+  done:        { color: "#00d4d0", bg: "bg-cyan-500/10",    text: "text-cyan-primary",border: "border-cyan-500/30" },
 };
 
-const PRIORITY_META = {
-  low:    { label: "Low",    color: "text-text-muted",   dot: "bg-gray-500"  },
-  medium: { label: "Medium", color: "text-yellow-400",   dot: "bg-yellow-400"},
-  high:   { label: "High",   color: "text-red-400",      dot: "bg-red-400"   },
+const PRIORITY_STYLE = {
+  low:    { color: "text-text-muted",   dot: "bg-gray-500"  },
+  medium: { color: "text-yellow-400",   dot: "bg-yellow-400"},
+  high:   { color: "text-red-400",      dot: "bg-red-400"   },
 };
 
 function timeAgo(iso: string) {
@@ -65,6 +67,21 @@ function timeAgo(iso: string) {
 }
 
 export default function AdminTasksPage() {
+  const t = useT();
+
+  const STATUS_META = {
+    todo:        { ...STATUS_STYLE.todo,        label: t("admin.tasks.status.todo") },
+    in_progress: { ...STATUS_STYLE.in_progress, label: t("admin.tasks.status.in_progress") },
+    review:      { ...STATUS_STYLE.review,      label: t("admin.tasks.status.review") },
+    done:        { ...STATUS_STYLE.done,        label: t("admin.tasks.status.done") },
+  };
+
+  const PRIORITY_META = {
+    low:    { ...PRIORITY_STYLE.low,    label: t("admin.tasks.priority.low") },
+    medium: { ...PRIORITY_STYLE.medium, label: t("admin.tasks.priority.medium") },
+    high:   { ...PRIORITY_STYLE.high,   label: t("admin.tasks.priority.high") },
+  };
+
   const [tasks, setTasks]         = useState<Task[]>([]);
   const [clients, setClients]     = useState<ClientProfile[]>([]);
   const [developers, setDevelopers] = useState<Developer[]>([]);
@@ -105,6 +122,22 @@ export default function AdminTasksPage() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  // Realtime: subscribe to new messages when a task chat is open
+  useEffect(() => {
+    if (!activeTask) return;
+    const supabase = createClient();
+    const ch = supabase.channel(`admin-task-chat:${activeTask.id}`)
+      .on("postgres_changes" as const, {
+        event: "INSERT", schema: "public", table: "task_messages",
+        filter: `task_id=eq.${activeTask.id}`,
+      }, (payload: unknown) => {
+        const m = (payload as { new: Message }).new;
+        setMessages(prev => prev.some(x => x.id === m.id) ? prev : [...prev, { ...m, profiles: null }]);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [activeTask?.id]);
 
   async function openChat(task: Task) {
     setActiveTask(task);
@@ -196,11 +229,11 @@ export default function AdminTasksPage() {
         {/* Header */}
         <div className="px-4 md:px-6 pt-6 pb-4 border-b border-bg-border flex items-center justify-between gap-4 shrink-0">
           <div>
-            <BracketLabel>Admin</BracketLabel>
-            <h1 className="font-display text-2xl font-black text-text-primary tracking-tight mt-1">To-Do</h1>
+            <BracketLabel>{t("admin.tasks.badge")}</BracketLabel>
+            <h1 className="font-display text-2xl font-black text-text-primary tracking-tight mt-1">{t("admin.tasks.heading")}</h1>
           </div>
           <Button size="sm" onClick={() => setShowForm(v => !v)}>
-            {showForm ? "Cancel" : "+ New Task"}
+            {showForm ? t("admin.tasks.cancelForm") : t("admin.tasks.newTask")}
           </Button>
         </div>
 
@@ -209,20 +242,20 @@ export default function AdminTasksPage() {
           <div className="border-b border-bg-border bg-cyan-primary/5 px-4 md:px-6 py-4 flex flex-col gap-3 shrink-0">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2 flex flex-col gap-1">
-                <label className="font-mono text-[10px] text-text-muted uppercase tracking-widest">Title *</label>
+                <label className="font-mono text-[10px] text-text-muted uppercase tracking-widest">{t("admin.tasks.form.titleLabel")}</label>
                 <input
                   autoFocus value={fTitle} onChange={e => { setFTitle(e.target.value); if (e.target.value.trim()) setFTitleErr(false); }}
                   onKeyDown={e => e.key === "Enter" && void createTask()}
-                  placeholder="What needs to be done?"
+                  placeholder={t("admin.tasks.form.titlePlaceholder")}
                   className={`bg-bg-card border rounded-sm px-3 py-2 min-h-[44px] font-body text-base text-text-primary focus:outline-none focus:border-cyan-primary/60 ${fTitleErr ? "border-red-500/60" : "border-bg-border"}`}
                 />
-                {fTitleErr && <span className="font-mono text-[10px] text-red-400">Title is required</span>}
+                {fTitleErr && <span className="font-mono text-[10px] text-red-400">{t("admin.tasks.form.titleRequired")}</span>}
               </div>
               <div className="flex flex-col gap-1">
-                <label className="font-mono text-[10px] text-text-muted uppercase tracking-widest">Client</label>
+                <label className="font-mono text-[10px] text-text-muted uppercase tracking-widest">{t("admin.tasks.form.clientLabel")}</label>
                 <select value={fClient} onChange={e => setFClient(e.target.value)}
                   className="bg-bg-card border border-bg-border rounded-sm px-3 py-2 min-h-[44px] font-body text-base text-text-primary focus:outline-none focus:border-cyan-primary/60">
-                  <option value="">— No client —</option>
+                  <option value="">{t("admin.tasks.form.noClient")}</option>
                   {clients.map(c => (
                     <option key={c.id} value={c.id}>
                       {c.full_name || c.email || "Unnamed"}
@@ -231,38 +264,38 @@ export default function AdminTasksPage() {
                 </select>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="font-mono text-[10px] text-text-muted uppercase tracking-widest">Assign Developer</label>
+                <label className="font-mono text-[10px] text-text-muted uppercase tracking-widest">{t("admin.tasks.form.developerLabel")}</label>
                 <select value={fDeveloper} onChange={e => setFDeveloper(e.target.value)}
                   className="bg-bg-card border border-bg-border rounded-sm px-3 py-2 min-h-[44px] font-body text-base text-text-primary focus:outline-none focus:border-cyan-primary/60">
-                  <option value="">— Unassigned —</option>
+                  <option value="">{t("admin.tasks.form.unassigned")}</option>
                   {developers.map(d => (
                     <option key={d.id} value={d.id}>{d.full_name ?? d.email}</option>
                   ))}
                 </select>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="font-mono text-[10px] text-text-muted uppercase tracking-widest">Priority</label>
+                <label className="font-mono text-[10px] text-text-muted uppercase tracking-widest">{t("admin.tasks.form.priorityLabel")}</label>
                 <select value={fPriority} onChange={e => setFPriority(e.target.value as Task["priority"])}
                   className="bg-bg-card border border-bg-border rounded-sm px-3 py-2 min-h-[44px] font-body text-base text-text-primary focus:outline-none focus:border-cyan-primary/60">
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
+                  <option value="low">{PRIORITY_META.low.label}</option>
+                  <option value="medium">{PRIORITY_META.medium.label}</option>
+                  <option value="high">{PRIORITY_META.high.label}</option>
                 </select>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="font-mono text-[10px] text-text-muted uppercase tracking-widest">Due Date</label>
+                <label className="font-mono text-[10px] text-text-muted uppercase tracking-widest">{t("admin.tasks.form.dueDateLabel")}</label>
                 <input type="date" value={fDue} onChange={e => setFDue(e.target.value)}
                   className="bg-bg-card border border-bg-border rounded-sm px-3 py-2 min-h-[44px] font-body text-base text-text-primary focus:outline-none focus:border-cyan-primary/60" />
               </div>
               <div className="sm:col-span-2 flex flex-col gap-1">
-                <label className="font-mono text-[10px] text-text-muted uppercase tracking-widest">Description</label>
+                <label className="font-mono text-[10px] text-text-muted uppercase tracking-widest">{t("admin.tasks.form.descriptionLabel")}</label>
                 <textarea value={fDesc} onChange={e => setFDesc(e.target.value)} rows={2}
-                  placeholder="Optional details..."
+                  placeholder={t("admin.tasks.form.descriptionPlaceholder")}
                   className="bg-bg-card border border-bg-border rounded-sm px-3 py-2 font-body text-base text-text-primary focus:outline-none focus:border-cyan-primary/60 resize-none" />
               </div>
               <div className="sm:col-span-2 flex justify-end">
                 <Button size="sm" onClick={createTask} disabled={saving || !fTitle.trim()}>
-                  {saving ? "Creating..." : "Create Task"}
+                  {saving ? t("admin.tasks.form.creating") : t("admin.tasks.form.create")}
                 </Button>
               </div>
             </div>
@@ -275,7 +308,7 @@ export default function AdminTasksPage() {
             className={`px-3 py-2 min-h-[36px] font-mono text-[10px] tracking-widest uppercase rounded-sm transition-colors shrink-0 ${
               filter === "all" ? "bg-bg-card text-text-primary border border-bg-border" : "text-text-muted hover:text-text-primary"
             }`}>
-            All ({tasks.length})
+            {t("admin.tasks.filters.all")} ({tasks.length})
           </button>
           {(["todo","in_progress","review","done"] as const).map(s => {
             const m = STATUS_META[s];
@@ -293,12 +326,12 @@ export default function AdminTasksPage() {
         {/* Task list */}
         <div className="flex-1 lg:overflow-y-auto px-4 md:px-6 py-4 flex flex-col gap-2">
           {loading && (
-            <div className="font-mono text-xs text-text-muted animate-pulse pt-4">Loading tasks...</div>
+            <div className="font-mono text-xs text-text-muted animate-pulse pt-4">{t("admin.tasks.filters.loading")}</div>
           )}
           {!loading && filtered.length === 0 && (
             <div className="border border-dashed border-bg-border rounded-sm py-12 text-center">
-              <div className="font-mono text-xs text-text-muted">No tasks yet</div>
-              <div className="font-mono text-[10px] text-text-muted opacity-60 mt-1">Create a task above to get started</div>
+              <div className="font-mono text-xs text-text-muted">{t("admin.tasks.noTasks")}</div>
+              <div className="font-mono text-[10px] text-text-muted opacity-60 mt-1">{t("admin.tasks.noTasksHint")}</div>
             </div>
           )}
           {filtered.map(task => {
@@ -342,7 +375,7 @@ export default function AdminTasksPage() {
                       )}
                       {task.due_date && (
                         <span className="font-mono text-[10px] text-text-muted">
-                          Due {new Date(task.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          {t("admin.tasks.due")} {new Date(task.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                         </span>
                       )}
                       <span className="font-mono text-[10px] text-text-muted">{timeAgo(task.created_at)}</span>
@@ -365,7 +398,7 @@ export default function AdminTasksPage() {
                       onClick={e => { e.stopPropagation(); void deleteTask(task.id); }}
                       className="font-mono text-[10px] text-text-muted hover:text-red-400 transition-colors"
                     >
-                      Delete
+                      {t("admin.tasks.delete")}
                     </button>
                   </div>
                 </div>
@@ -380,15 +413,15 @@ export default function AdminTasksPage() {
         {!activeTask ? (
           <div className="flex-1 flex items-center justify-center p-6">
             <div className="text-center">
-              <div className="font-mono text-[10px] text-text-muted tracking-widest uppercase mb-1">Select a task</div>
-              <div className="font-mono text-[9px] text-text-muted opacity-60">Click any task to open the client chat</div>
+              <div className="font-mono text-[10px] text-text-muted tracking-widest uppercase mb-1">{t("admin.tasks.chat.selectTask")}</div>
+              <div className="font-mono text-[9px] text-text-muted opacity-60">{t("admin.tasks.chat.selectTaskHint")}</div>
             </div>
           </div>
         ) : (
           <>
             {/* Chat header */}
             <div className="px-4 py-3 border-b border-bg-border shrink-0">
-              <div className="font-mono text-[10px] text-text-muted tracking-widest uppercase mb-0.5">Task Chat</div>
+              <div className="font-mono text-[10px] text-text-muted tracking-widest uppercase mb-0.5">{t("admin.tasks.chat.taskChat")}</div>
               <div className="font-body text-sm text-text-primary font-medium truncate">{activeTask.title}</div>
               {(activeTask.profiles ?? activeTask.leads) && (
                 <div className="font-mono text-[10px] text-cyan-primary/80 mt-0.5">
@@ -398,13 +431,13 @@ export default function AdminTasksPage() {
               )}
               {/* Developer assignment */}
               <div className="mt-2 flex items-center gap-2">
-                <span className="font-mono text-[9px] text-text-muted">Dev:</span>
+                <span className="font-mono text-[9px] text-text-muted">{t("admin.tasks.chat.dev")}</span>
                 <select
                   value={activeTask.developer_id ?? ""}
                   onChange={e => void assignDeveloper(activeTask.id, e.target.value || null)}
                   className="flex-1 bg-bg-card border border-bg-border font-mono text-[9px] text-text-primary px-2 py-1 focus:outline-none focus:border-violet-400/60"
                 >
-                  <option value="">— Unassigned —</option>
+                  <option value="">{t("admin.tasks.form.unassigned")}</option>
                   {developers.map(d => (
                     <option key={d.id} value={d.id}>{d.full_name ?? d.email}</option>
                   ))}
@@ -415,18 +448,18 @@ export default function AdminTasksPage() {
             {/* Messages */}
             <div className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-2">
               {msgsLoading && (
-                <div className="font-mono text-[10px] text-text-muted animate-pulse text-center pt-4">Loading...</div>
+                <div className="font-mono text-[10px] text-text-muted animate-pulse text-center pt-4">{t("admin.tasks.chat.loading")}</div>
               )}
               {!msgsLoading && messages.length === 0 && (
                 <div className="font-mono text-[10px] text-text-muted text-center pt-6 opacity-60">
-                  No messages yet. Start the conversation.
+                  {t("admin.tasks.chat.noMessages")}
                 </div>
               )}
               {messages.map(msg => (
                 <div key={msg.id} className={`flex flex-col gap-0.5 ${msg.sender_role === "admin" ? "items-end" : "items-start"}`}>
                   {msg.sender_role !== "admin" && (
                     <span className="font-mono text-[9px] text-text-muted px-1">
-                      {msg.sender_role === "developer" ? (msg.profiles?.full_name ?? "Dev") : "Client"}
+                      {msg.sender_role === "developer" ? (msg.profiles?.full_name ?? "Dev") : t("admin.tasks.chat.client")}
                     </span>
                   )}
                   <div className={`max-w-[85%] px-3 py-2 rounded-sm font-body text-xs leading-relaxed ${
@@ -451,7 +484,7 @@ export default function AdminTasksPage() {
                   value={msgInput}
                   onChange={e => setMsgInput(e.target.value)}
                   onKeyDown={e => e.key === "Enter" && !e.shiftKey && void sendMessage()}
-                  placeholder="Type a message..."
+                  placeholder={t("admin.tasks.chat.messagePlaceholder")}
                   className="flex-1 bg-bg-card border border-bg-border rounded-sm px-3 py-2 min-h-[44px] font-body text-base text-text-primary focus:outline-none focus:border-cyan-primary/60 placeholder:text-text-muted"
                 />
                 <button
@@ -459,10 +492,10 @@ export default function AdminTasksPage() {
                   disabled={sendingMsg || !msgInput.trim()}
                   className="px-3 py-2 min-h-[44px] bg-cyan-primary text-bg-base font-mono text-[10px] tracking-widest uppercase hover:bg-cyan-primary/80 transition-colors disabled:opacity-40 rounded-sm"
                 >
-                  Send
+                  {t("admin.tasks.chat.send")}
                 </button>
               </div>
-              <div className="font-mono text-[9px] text-text-muted mt-1.5 opacity-60">Enter to send · client sees this</div>
+              <div className="font-mono text-[9px] text-text-muted mt-1.5 opacity-60">{t("admin.tasks.chat.enterToSend")}</div>
             </div>
           </>
         )}

@@ -41,7 +41,7 @@ export async function GET() {
   const db = svc();
   const { data } = await db
     .from("dev_messages")
-    .select("*")
+    .select("id, developer_id, sender_role, content, read_at, created_at")
     .eq("developer_id", user.id)
     .order("created_at", { ascending: true })
     .limit(200);

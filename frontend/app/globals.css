@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Armenian script font ── */
+:lang(hy), [lang="am"] {
+  font-family: var(--font-armenian), var(--font-body), sans-serif;
+}
+
 /* ── Global box-sizing, image, and scroll resets ── */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -14,7 +19,7 @@ img, video {
 }
 
 :root {
-  /* Backgrounds */
+  /* Backgrounds — dark (default) */
   --bg-base: #080808;
   --bg-surface: #0f0f0f;
   --bg-card: #1a1a1a;
@@ -37,10 +42,28 @@ img, video {
   --text-muted: #555555;
 }
 
+/* Light theme overrides */
+[data-theme="light"] {
+  --bg-base:    #f4f4f5;
+  --bg-surface: #ffffff;
+  --bg-card:    #ebebec;
+  --bg-hover:   #e0e0e2;
+  --bg-border:  #d1d1d5;
+
+  --cyan-glow:    #00d4d0;
+  --cyan-primary: #00a8a4;
+  --cyan-dark:    #008784;
+
+  --text-primary:   #0a0a0f;
+  --text-secondary: #4b4b57;
+  --text-muted:     #9a9aaa;
+}
+
 html {
   background-color: var(--bg-base);
   color: var(--text-primary);
   scroll-behavior: smooth;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 body {
@@ -48,6 +71,7 @@ body {
   color: var(--text-primary);
   font-family: var(--font-body, "DM Sans"), system-ui, sans-serif;
   overflow-x: hidden;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 /* Grain texture overlay */

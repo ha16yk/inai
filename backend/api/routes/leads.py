@@ -30,16 +30,19 @@ def _verify_internal_token(token: str) -> bool:
     """
     expected = settings.internal_token
     if not expected:
-        if settings.app_env == "production":
-            # Layer 19 — CRITICAL: production must always have INTERNAL_TOKEN set
+        if settings.app_env != "development":
+            # Staging and production must always have INTERNAL_TOKEN set.
+            # Earlier this branch fell open for any non-production env, which
+            # exposed /leads/qualify/* in staging. Now strictly dev-only.
             logger.critical(
-                "INTERNAL_TOKEN is not set in production! "
+                "INTERNAL_TOKEN is not set (env=%s)! "
                 "All /leads/qualify/* calls are being blocked. "
-                "Set INTERNAL_TOKEN env var immediately."
+                "Set INTERNAL_TOKEN env var immediately.",
+                settings.app_env,
             )
-        # Dev mode: no token configured — allow all internal calls
-        # Production mode with no token: block (handled above)
-        return settings.app_env != "production"
+            return False
+        # Local development with no token configured — allow.
+        return True
     if not token:
         return False
     return hmac.compare_digest(expected, token)

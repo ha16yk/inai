@@ -2,28 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
+/* GET — lightweight availability check, no real Retell call */
+export async function GET() {
+  const available = !!(
+    process.env.RETELL_API_KEY &&
+    (process.env.RETELL_AGENT_ID_SALES ||
+      process.env.RETELL_AGENT_ID_SUPPORT ||
+      process.env.RETELL_AGENT_ID_SCHEDULER ||
+      process.env.RETELL_AGENT_ID)
+  );
+  return NextResponse.json({ available }, { status: available ? 200 : 503 });
+}
+
+// Per-agent IDs preferred; fall back to a single generic RETELL_AGENT_ID
+// if only that is configured (so the simpler env layout still works).
 const AGENT_MAP: Record<string, string | undefined> = {
-  sales:     process.env.RETELL_AGENT_ID_SALES,
-  support:   process.env.RETELL_AGENT_ID_SUPPORT,
-  scheduler: process.env.RETELL_AGENT_ID_SCHEDULER,
+  sales:     process.env.RETELL_AGENT_ID_SALES     ?? process.env.RETELL_AGENT_ID,
+  support:   process.env.RETELL_AGENT_ID_SUPPORT   ?? process.env.RETELL_AGENT_ID,
+  scheduler: process.env.RETELL_AGENT_ID_SCHEDULER ?? process.env.RETELL_AGENT_ID,
 };
 
-// Unauthenticated users are capped at 1 minute per call
-const GUEST_MAX_DURATION_MS = 60_000;
-
-// Rate limit: 5 calls/hour per IP (Retell calls are expensive)
-const _retellRateStore = new Map<string, { count: number; resetAt: number }>();
-function isRetellRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const rec = _retellRateStore.get(ip);
-  if (!rec || now > rec.resetAt) {
-    _retellRateStore.set(ip, { count: 1, resetAt: now + 3_600_000 });
-    return false;
-  }
-  if (rec.count >= 5) return true;
-  rec.count += 1;
-  return false;
-}
+// Rate limit: 5 calls/hour per IP (Retell calls are expensive) — Upstash
+import { ratelimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   // Body size limit (1 KB is more than enough for agentType)
@@ -37,11 +37,11 @@ export async function POST(req: NextRequest) {
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     req.headers.get("x-real-ip") ??
     "unknown";
-  if (isRetellRateLimited(ip)) {
-    return new NextResponse("Too many requests", {
-      status: 429,
-      headers: { "Retry-After": "3600", "Content-Type": "text/plain" },
-    });
+  if (!(await ratelimit("retell", ip, { limit: 5, windowSec: 3600 }))) {
+    return NextResponse.json(
+      { error: "Too many calls. Please wait an hour before trying again." },
+      { status: 429, headers: { "Retry-After": "3600" } },
+    );
   }
   const apiKey = process.env.RETELL_API_KEY;
   if (!apiKey) {
@@ -49,7 +49,14 @@ export async function POST(req: NextRequest) {
   }
 
   const { agentType } = (await req.json().catch(() => ({}))) as { agentType?: string };
-  const agentId = AGENT_MAP[agentType ?? "sales"] ?? AGENT_MAP["sales"];
+  const VALID_AGENT_TYPES = ["sales", "support", "scheduler"] as const;
+  const safeType: typeof VALID_AGENT_TYPES[number] =
+    (VALID_AGENT_TYPES as readonly string[]).includes(agentType ?? "")
+      ? (agentType as typeof VALID_AGENT_TYPES[number])
+      : "sales";
+  const agentId = AGENT_MAP[safeType];
+
+  console.log("[retell] register-call agentType=", agentType, "→ agentId=", agentId ? `${agentId.slice(0, 12)}…` : "(none)");
 
   if (!agentId) {
     return NextResponse.json({ error: "Agent ID not configured" }, { status: 503 });
@@ -70,26 +77,58 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   const isGuestCall = !user;
 
+  // Retell v2 /create-web-call only accepts: agent_id, agent_version,
+  // metadata, retell_llm_dynamic_variables. `max_call_duration_ms` is NOT
+  // a valid param here — enforce guest caps via the agent config in Retell
+  // dashboard instead. Passing unknown fields can make Retell return a
+  // token that fails at LiveKit connect time with a cryptic "Error starting call".
   const retellBody: Record<string, unknown> = { agent_id: agentId };
-  if (isGuestCall) {
-    retellBody.max_call_duration_ms = GUEST_MAX_DURATION_MS;
+
+  let res: Response;
+  try {
+    res = await fetch("https://api.retellai.com/v2/create-web-call", {
+      method: "POST",
+      headers: {
+        "Content-Type":  "application/json",
+        "Authorization": `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(retellBody),
+    });
+  } catch (err) {
+    console.error("[retell] fetch failed:", err);
+    return NextResponse.json(
+      { error: "Could not reach Retell servers — check your network." },
+      { status: 502 },
+    );
   }
 
-  const res = await fetch("https://api.retellai.com/v2/create-web-call", {
-    method: "POST",
-    headers: {
-      "Content-Type":  "application/json",
-      "Authorization": `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify(retellBody),
-  });
-
+  const rawBody = await res.text();
   if (!res.ok) {
-    console.error("[retell] API error:", res.status, await res.text());
-    return NextResponse.json({ error: "Failed to create call" }, { status: 502 });
+    console.error(`[retell] API error ${res.status}:`, rawBody);
+    // Surface Retell's actual error message so the UI can show it
+    let retellMsg = "Retell API rejected the request";
+    try {
+      const parsed = JSON.parse(rawBody) as { error_message?: string; message?: string };
+      retellMsg = parsed.error_message ?? parsed.message ?? retellMsg;
+    } catch { /* non-JSON body */ }
+    return NextResponse.json(
+      { error: `${retellMsg} (status ${res.status})`, status: res.status },
+      { status: 502 },
+    );
   }
 
-  const data = await res.json() as { access_token: string };
-  // Return isGuestCall so the client can show the countdown timer
+  let data: { access_token?: string; call_id?: string };
+  try { data = JSON.parse(rawBody); }
+  catch {
+    console.error("[retell] invalid JSON response:", rawBody);
+    return NextResponse.json({ error: "Invalid response from Retell" }, { status: 502 });
+  }
+
+  if (!data.access_token) {
+    console.error("[retell] no access_token in response:", data);
+    return NextResponse.json({ error: "No access token returned from Retell" }, { status: 502 });
+  }
+
+  console.log(`[retell] call created ${data.call_id ?? "(no id)"} agent=${agentId} guest=${isGuestCall}`);
   return NextResponse.json({ accessToken: data.access_token, isGuestCall });
 }

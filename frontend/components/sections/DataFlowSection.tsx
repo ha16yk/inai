@@ -6,24 +6,22 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { DataFlowCanvas } from "@/components/3d/DataFlowCanvas";
+import { useT } from "@/lib/i18n";
 
 if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 
 const METRIC_VALUES = ["< 200ms", "99.9%", "4.2M+", "12 LLMs"];
 
-/**
- * Scroll-pinned section: DataFlowCanvas backdrop + metric counters animate in.
- * Applies: 3d-web-experience, scroll-experience (sticky narrative beat)
- */
 export function DataFlowSection() {
+  const t          = useT();
   const sectionRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
   const METRICS = [
-    { value: METRIC_VALUES[0], label: "Average Response Time" },
-    { value: METRIC_VALUES[1], label: "Model Uptime"          },
-    { value: METRIC_VALUES[2], label: "Daily AI Inferences"   },
-    { value: METRIC_VALUES[3], label: "Models in Stack"       },
+    { value: METRIC_VALUES[0], label: t("dataFlow.metrics.response")   },
+    { value: METRIC_VALUES[1], label: t("dataFlow.metrics.uptime")     },
+    { value: METRIC_VALUES[2], label: t("dataFlow.metrics.inferences") },
+    { value: METRIC_VALUES[3], label: t("dataFlow.metrics.models")     },
   ];
 
   useEffect(() => {
@@ -77,7 +75,7 @@ export function DataFlowSection() {
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
           >
-            <BracketLabel variant="cyan">Infrastructure</BracketLabel>
+            <BracketLabel variant="cyan">{t("dataFlow.badge")}</BracketLabel>
           </motion.div>
           <motion.h2
             initial={{ opacity: 0, y: 20 }}
@@ -86,7 +84,7 @@ export function DataFlowSection() {
             transition={{ duration: 0.7, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
             className="font-display text-[clamp(1.8rem,4vw,3.5rem)] font-black tracking-tight text-text-primary"
           >
-            Real-Time AI, Constantly Running
+            {t("dataFlow.headline")}
           </motion.h2>
           <motion.p
             initial={{ opacity: 0 }}
@@ -95,7 +93,7 @@ export function DataFlowSection() {
             transition={{ duration: 0.7, delay: 0.2 }}
             className="font-body text-sm text-text-secondary max-w-md leading-relaxed"
           >
-            Our multi-model infrastructure processes millions of inferences daily across voice, vision, language and automation pipelines.
+            {t("dataFlow.sub")}
           </motion.p>
         </div>
 

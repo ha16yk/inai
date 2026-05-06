@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { ratelimit } from "@/lib/rate-limit";
 
 // Layer 5 — Input validation helpers
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -7,23 +8,6 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function sanitizeString(value: unknown, maxLen: number): string | null {
   if (typeof value !== "string") return null;
   return value.trim().slice(0, maxLen) || null;
-}
-
-// Layer 2 — Per-IP rate limiter: max 10 submissions per hour
-// Same trade-off as middleware: resets on cold start; upgrade to Redis for production multi-instance.
-interface RateRecord { count: number; resetAt: number }
-const _leadRateStore = new Map<string, RateRecord>();
-
-function isLeadRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const record = _leadRateStore.get(ip);
-  if (!record || now > record.resetAt) {
-    _leadRateStore.set(ip, { count: 1, resetAt: now + 3_600_000 });
-    return false;
-  }
-  if (record.count >= 10) return true;
-  record.count += 1;
-  return false;
 }
 
 // Public endpoint — allows unauthenticated lead submissions (book-a-demo form)
@@ -39,7 +23,7 @@ export async function POST(req: NextRequest) {
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     req.headers.get("x-real-ip") ??
     "unknown";
-  if (isLeadRateLimited(ip)) {
+  if (!(await ratelimit("leads", ip, { limit: 10, windowSec: 3600 }))) {
     return new NextResponse("Too many requests", {
       status: 429,
       headers: { "Retry-After": "3600", "Content-Type": "text/plain" },

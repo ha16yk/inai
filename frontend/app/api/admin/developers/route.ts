@@ -12,17 +12,30 @@ export async function GET() {
     { cookies: { getAll: () => [], setAll: () => {} } },
   );
 
+  async function listAllUsers() {
+    const users: Array<{ id: string; email?: string }> = [];
+    let page = 1;
+    while (true) {
+      const { data } = await svc.auth.admin.listUsers({ perPage: 1000, page });
+      const batch = data?.users ?? [];
+      users.push(...batch);
+      if (batch.length < 1000) break;
+      page++;
+    }
+    return users;
+  }
+
   // Run all three queries in parallel
-  const [{ data: devs }, { data: usersData }, { data: counts }] = await Promise.all([
+  const [{ data: devs }, allUsers, { data: counts }] = await Promise.all([
     svc.from("profiles").select("id, full_name").eq("role", "developer").order("full_name"),
-    svc.auth.admin.listUsers({ perPage: 1000 }),
+    listAllUsers(),
     svc.from("profiles").select("assigned_developer_id").not("assigned_developer_id", "is", null),
   ]);
 
   if (!devs?.length) return NextResponse.json([]);
 
   const emailMap: Record<string, string> = {};
-  for (const u of usersData?.users ?? []) {
+  for (const u of allUsers) {
     emailMap[u.id] = u.email ?? "";
   }
 

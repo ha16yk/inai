@@ -5,6 +5,7 @@ import Image from "next/image";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useT } from "@/lib/i18n";
 
 interface Msg {
   id: string;
@@ -25,7 +26,7 @@ function timeAgo(iso: string) {
   return `${Math.floor(h / 24)}d ago`;
 }
 
-function MediaPreview({ url, type }: { url: string; type: string }) {
+function MediaPreview({ url, type, downloadLabel }: { url: string; type: string; downloadLabel: string }) {
   if (type === "image") {
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="block mt-1">
@@ -43,13 +44,14 @@ function MediaPreview({ url, type }: { url: string; type: string }) {
         <path d="M2 2h7l3 3v7H2V2z" strokeLinejoin="round" />
         <path d="M9 2v3h3" strokeLinejoin="round" />
       </svg>
-      <span className="font-mono text-[10px]">Download file</span>
+      <span className="font-mono text-[10px]">{downloadLabel}</span>
     </a>
   );
 }
 
 export default function DeveloperAdminChatPage() {
   const { user }        = useAuth();
+  const t = useT();
   const [msgs, setMsgs]         = useState<Msg[]>([]);
   const [input, setInput]       = useState("");
   const [loading, setLoading]   = useState(true);
@@ -138,26 +140,26 @@ export default function DeveloperAdminChatPage() {
     <div className="flex flex-col h-screen">
       {/* Header */}
       <div className="px-8 py-5 border-b border-bg-border shrink-0">
-        <BracketLabel variant="cyan">Chat</BracketLabel>
-        <h1 className="font-display text-2xl font-black text-text-primary tracking-tight mt-1">Admin Chat</h1>
-        <p className="font-mono text-[10px] text-text-muted mt-0.5">Direct channel with your admin</p>
+        <BracketLabel variant="cyan">{t("developer.adminChat.badge")}</BracketLabel>
+        <h1 className="font-display text-2xl font-black text-text-primary tracking-tight mt-1">{t("developer.adminChat.heading")}</h1>
+        <p className="font-mono text-[10px] text-text-muted mt-0.5">{t("developer.adminChat.subtitle")}</p>
       </div>
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-8 py-4 flex flex-col gap-3 max-w-3xl w-full">
         {loading && (
-          <div className="font-mono text-xs text-text-muted animate-pulse text-center pt-8">Loading…</div>
+          <div className="font-mono text-xs text-text-muted animate-pulse text-center pt-8">{t("developer.adminChat.loading")}</div>
         )}
         {!loading && msgs.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 gap-2 text-center">
             <div className="size-10 rounded-full bg-bg-card border border-bg-border flex items-center justify-center text-lg">◉</div>
-            <p className="font-mono text-[10px] text-text-muted">No messages yet. Send something to your admin.</p>
+            <p className="font-mono text-[10px] text-text-muted">{t("developer.adminChat.noMessages")}</p>
           </div>
         )}
         {msgs.map(m => (
           <div key={m.id} className={`flex flex-col gap-0.5 ${m.sender_role === "developer" ? "items-end" : "items-start"}`}>
             <div className="font-mono text-[9px] text-text-muted px-1">
-              {m.sender_role === "developer" ? "You" : "Admin"} · {timeAgo(m.created_at)}
+              {m.sender_role === "developer" ? t("developer.adminChat.you") : t("developer.adminChat.admin")} · {timeAgo(m.created_at)}
             </div>
             <div className={`max-w-[70%] px-4 py-2.5 font-body text-sm leading-relaxed ${
               m.sender_role === "developer"
@@ -165,17 +167,17 @@ export default function DeveloperAdminChatPage() {
                 : "bg-bg-card border border-bg-border text-text-primary"
             }`}>
               {m.content && <span>{m.content}</span>}
-              {m.media_url && m.media_type && <MediaPreview url={m.media_url} type={m.media_type} />}
+              {m.media_url && m.media_type && <MediaPreview url={m.media_url} type={m.media_type} downloadLabel={t("developer.adminChat.downloadFile")} />}
             </div>
             {m.sender_role === "developer" && m.read_at && (
-              <span className="font-mono text-[8px] text-text-muted px-1">✓ seen</span>
+              <span className="font-mono text-[8px] text-text-muted px-1">✓ {t("developer.adminChat.seen")}</span>
             )}
           </div>
         ))}
         {uploading && (
           <div className="flex justify-end">
             <div className="px-4 py-2 font-mono text-[10px] text-violet-400 bg-violet-400/10 border border-violet-400/30 animate-pulse">
-              Uploading…
+              {t("developer.adminChat.uploading")}
             </div>
           </div>
         )}
@@ -196,7 +198,7 @@ export default function DeveloperAdminChatPage() {
             onClick={() => fileRef.current?.click()}
             disabled={uploading}
             className="p-2.5 text-text-muted hover:text-text-primary transition-colors disabled:opacity-40 shrink-0"
-            title="Attach file"
+            title={t("developer.adminChat.attachFile")}
           >
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M15 8.5L8 15.5a4.5 4.5 0 01-6.36-6.36L8.5 2.3a3 3 0 014.24 4.24L6.22 13.06a1.5 1.5 0 01-2.12-2.12L10 5" strokeLinecap="round" strokeLinejoin="round" />
@@ -206,7 +208,7 @@ export default function DeveloperAdminChatPage() {
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => e.key === "Enter" && !e.shiftKey && void send()}
-            placeholder="Message admin…"
+            placeholder={t("developer.adminChat.placeholder")}
             className="flex-1 bg-bg-card border border-bg-border px-4 py-2.5 font-body text-sm text-text-primary focus:outline-none focus:border-violet-400/60 placeholder:text-text-muted"
           />
           <button
@@ -214,7 +216,7 @@ export default function DeveloperAdminChatPage() {
             disabled={sending || !input.trim()}
             className="px-5 py-2.5 bg-violet-400 text-bg-base font-mono text-[10px] tracking-widest uppercase hover:bg-violet-300 transition-colors disabled:opacity-40 shrink-0"
           >
-            {sending ? "…" : "Send"}
+            {sending ? "…" : t("developer.adminChat.send")}
           </button>
         </div>
       </div>

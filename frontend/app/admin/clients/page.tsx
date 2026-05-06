@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useCallback, Suspense } from "react";
+import { Fragment, useEffect, useState, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { BracketLabel } from "@/components/ui/BracketLabel";
+import { useT } from "@/lib/i18n";
 
 interface Lead {
   id: string;
@@ -64,6 +65,7 @@ function timeAgo(iso: string) {
 }
 
 function ClientsContent() {
+  const t = useT();
   const searchParams = useSearchParams();
   const [leads, setLeads]               = useState<Lead[]>([]);
   const [loading, setLoading]           = useState(true);
@@ -71,7 +73,14 @@ function ClientsContent() {
     (searchParams.get("status") as Status) ?? "all",
   );
   const [query, setQuery]               = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [expanded, setExpanded]         = useState<string | null>(null);
+
+  // Debounce search: only fire the API call 300ms after the user stops typing.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   const load = useCallback((status: Status, q: string) => {
     setLoading(true);
@@ -84,7 +93,7 @@ function ClientsContent() {
       .catch(() => setLoading(false));
   }, []);
 
-  useEffect(() => { load(activeStatus, query); }, [activeStatus, query, load]);
+  useEffect(() => { load(activeStatus, debouncedQuery); }, [activeStatus, debouncedQuery, load]);
 
   async function updateStatus(id: string, status: string) {
     setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, status } : l)));
@@ -108,9 +117,9 @@ function ClientsContent() {
     <div className="p-4 md:p-8 flex flex-col gap-6 max-w-6xl">
       {/* Header */}
       <div className="pt-2">
-        <BracketLabel variant="default">Admin</BracketLabel>
+        <BracketLabel variant="default">{t("admin.clients.badge")}</BracketLabel>
         <h1 className="font-display text-3xl font-black text-text-primary tracking-tight mt-2">
-          Lead Pipeline
+          {t("admin.clients.heading")}
         </h1>
       </div>
 
@@ -128,8 +137,8 @@ function ClientsContent() {
                   : "border-bg-border text-text-muted hover:border-text-muted"
               }`}
             >
-              {s === "all" ? "All" : s}{" "}
-              <span className="opacity-60">({activeStatus === s || s === "all" ? counts[s] : "?"})</span>
+              {s === "all" ? t("admin.clients.statusAll") : s}{" "}
+              <span className="opacity-60">({counts[s]})</span>
             </button>
           ))}
         </div>
@@ -140,7 +149,7 @@ function ClientsContent() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name..."
+            placeholder={t("admin.clients.searchPlaceholder")}
             className="w-full bg-bg-card border border-bg-border focus:border-cyan-primary/60 outline-none px-4 py-2 pl-8 min-h-[44px] font-body text-base text-text-primary placeholder:text-text-muted transition-colors"
           />
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">⌕</span>
@@ -156,7 +165,7 @@ function ClientsContent() {
         </div>
       ) : leads.length === 0 ? (
         <div className="py-16 text-center font-mono text-sm text-text-muted border border-bg-border">
-          No leads found.
+          {t("admin.clients.noLeads")}
         </div>
       ) : (
         <>
@@ -212,19 +221,19 @@ function ClientsContent() {
                     <div className="border-t border-bg-border/60 px-4 py-3 flex flex-col gap-2 bg-bg-base/30">
                       {lead.phone && (
                         <p className="font-mono text-xs text-text-secondary">
-                          <span className="text-text-muted">Phone: </span>{lead.phone}
+                          <span className="text-text-muted">{t("admin.clients.phone")} </span>{lead.phone}
                         </p>
                       )}
                       {lead.message ? (
                         <p className="font-body text-xs text-text-secondary leading-relaxed">
-                          <span className="font-mono text-text-muted">Message: </span>
+                          <span className="font-mono text-text-muted">{t("admin.clients.message")} </span>
                           {lead.message}
                         </p>
                       ) : (
-                        <p className="font-mono text-xs text-text-muted italic">No message provided.</p>
+                        <p className="font-mono text-xs text-text-muted italic">{t("admin.clients.noMessage")}</p>
                       )}
                       <p className="font-mono text-[10px] text-text-muted">
-                        Follow-ups: {lead.follow_up_count} · Submitted: {new Date(lead.created_at).toLocaleString()}
+                        {t("admin.clients.followUps")} {lead.follow_up_count} · {t("admin.clients.submittedLabel")} {new Date(lead.created_at).toLocaleString()}
                       </p>
                     </div>
                   )}
@@ -238,7 +247,15 @@ function ClientsContent() {
             <table className="w-full min-w-[800px]">
               <thead>
                 <tr className="border-b border-bg-border bg-bg-card">
-                  {["Name", "Company", "Source", "Score", "Status", "Submitted", ""].map((h) => (
+                  {[
+                    t("admin.clients.tableHeaders.name"),
+                    t("admin.clients.tableHeaders.company"),
+                    t("admin.clients.tableHeaders.source"),
+                    t("admin.clients.tableHeaders.score"),
+                    t("admin.clients.tableHeaders.status"),
+                    t("admin.clients.tableHeaders.submitted"),
+                    "",
+                  ].map((h) => (
                     <th
                       key={h}
                       className="text-left py-2.5 px-4 font-mono text-[9px] tracking-widest text-text-muted uppercase"
@@ -250,9 +267,8 @@ function ClientsContent() {
               </thead>
               <tbody>
                 {leads.map((lead) => (
-                  <>
+                  <Fragment key={lead.id}>
                     <tr
-                      key={lead.id}
                       onClick={() => setExpanded((p) => (p === lead.id ? null : lead.id))}
                       className="border-b border-bg-border/50 hover:bg-bg-card transition-colors cursor-pointer"
                     >
@@ -304,25 +320,25 @@ function ClientsContent() {
                           <div className="flex flex-col gap-2">
                             {lead.phone && (
                               <p className="font-mono text-xs text-text-secondary">
-                                <span className="text-text-muted">Phone: </span>{lead.phone}
+                                <span className="text-text-muted">{t("admin.clients.phone")} </span>{lead.phone}
                               </p>
                             )}
                             {lead.message ? (
                               <p className="font-body text-xs text-text-secondary leading-relaxed max-w-2xl">
-                                <span className="font-mono text-text-muted">Message: </span>
+                                <span className="font-mono text-text-muted">{t("admin.clients.message")} </span>
                                 {lead.message}
                               </p>
                             ) : (
-                              <p className="font-mono text-xs text-text-muted italic">No message provided.</p>
+                              <p className="font-mono text-xs text-text-muted italic">{t("admin.clients.noMessage")}</p>
                             )}
                             <p className="font-mono text-[10px] text-text-muted">
-                              Follow-ups: {lead.follow_up_count} · Submitted: {new Date(lead.created_at).toLocaleString()}
+                              {t("admin.clients.followUps")} {lead.follow_up_count} · {t("admin.clients.submittedLabel")} {new Date(lead.created_at).toLocaleString()}
                             </p>
                           </div>
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -333,9 +349,14 @@ function ClientsContent() {
   );
 }
 
+function ClientsLoading() {
+  const t = useT();
+  return <div className="p-4 md:p-8 font-mono text-xs text-text-muted animate-pulse">{t("admin.clients.loading")}</div>;
+}
+
 export default function ClientsPage() {
   return (
-    <Suspense fallback={<div className="p-4 md:p-8 font-mono text-xs text-text-muted animate-pulse">Loading…</div>}>
+    <Suspense fallback={<ClientsLoading />}>
       <ClientsContent />
     </Suspense>
   );

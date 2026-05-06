@@ -28,7 +28,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ dev
 
   const { data } = await svc()
     .from("developer_tasks")
-    .select("*")
+    .select("id, developer_id, assigned_by, title, description, status, priority, due_date, created_at")
     .eq("developer_id", devId)
     .order("created_at", { ascending: false });
 

@@ -9,20 +9,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-
-// Rate limit: 3 delete attempts per hour per user
-const _deleteRateStore = new Map<string, { count: number; resetAt: number }>();
-function isDeleteRateLimited(userId: string): boolean {
-  const now = Date.now();
-  const rec = _deleteRateStore.get(userId);
-  if (!rec || now > rec.resetAt) {
-    _deleteRateStore.set(userId, { count: 1, resetAt: now + 3_600_000 });
-    return false;
-  }
-  if (rec.count >= 3) return true;
-  rec.count += 1;
-  return false;
-}
+import { ratelimit } from "@/lib/rate-limit";
 
 export async function DELETE(req: NextRequest) {
   const cookieStore = await cookies();
@@ -35,7 +22,7 @@ export async function DELETE(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ detail: "Unauthorized" }, { status: 401 });
 
-  if (isDeleteRateLimited(user.id)) {
+  if (!(await ratelimit("delete-account", user.id, { limit: 3, windowSec: 3600 }))) {
     return NextResponse.json({ detail: "Too many attempts" }, { status: 429 });
   }
 

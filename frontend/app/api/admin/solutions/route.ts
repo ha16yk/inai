@@ -26,11 +26,11 @@ export async function GET(req: NextRequest) {
   const db = svc();
   const { searchParams } = new URL(req.url);
   // Strip PostgREST filter metacharacters to prevent .or() injection
-  const q = (searchParams.get("q") ?? "").replace(/[,()*\\]/g, "").slice(0, 100);
+  const q = (searchParams.get("q") ?? "").replace(/[,()*\\%_]/g, "").slice(0, 100);
 
   let query = db
     .from("solutions")
-    .select("*")
+    .select("id, slug, category, title_en, complexity_rating, pricing_from, is_featured, is_published, created_at")
     .order("is_featured", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(200);

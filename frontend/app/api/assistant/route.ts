@@ -94,20 +94,71 @@ ${parts.join("\n")}
 Use the above to tailor your answers directly to this person's situation. Reference their specific pain point or goal where relevant. Do not repeat all of this back to them — just use it to give a more relevant answer.`;
 }
 
-/* ── Rate limiting (per IP, 20 req / 60s) ── */
-const _store = new Map<string, { count: number; resetAt: number }>();
+/**
+ * Call OpenRouter with model fallback (free tier first, then a smaller free
+ * fallback if the primary returns rate-limit / server / empty errors).
+ */
+interface ChatTurn { role: string; content: string }
 
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const rec = _store.get(ip);
-  if (!rec || now > rec.resetAt) {
-    _store.set(ip, { count: 1, resetAt: now + 60_000 });
-    return false;
+async function callOpenRouter(messages: ChatTurn[], apiKey: string): Promise<string> {
+  const models = [
+    "meta-llama/llama-3.3-70b-instruct:free",
+    "google/gemma-2-9b-it:free",
+    "meta-llama/llama-3.2-3b-instruct:free",
+    "mistralai/mistral-7b-instruct:free",
+    "nousresearch/hermes-3-llama-3.1-405b:free",
+  ];
+
+  const headers = {
+    "Authorization": `Bearer ${apiKey}`,
+    "Content-Type":  "application/json",
+    "HTTP-Referer":  "https://inai.am",
+    "X-Title":       "InAI Assistant",
+  };
+
+  let lastErr: Error | null = null;
+
+  for (const model of models) {
+    try {
+      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model,
+          max_tokens:  512,
+          temperature: 0.7,
+          messages,
+        }),
+      });
+
+      if (!res.ok) {
+        const text = await res.text();
+        const err = Object.assign(new Error(`${model} → ${res.status}: ${text.slice(0, 200)}`), { status: res.status });
+        console.error("[assistant/openrouter]", err.message);
+        if (res.status === 401) throw err;
+        lastErr = err;
+        continue;
+      }
+
+      const data = await res.json() as { choices?: { message?: { content?: string } }[] };
+      const reply = data.choices?.[0]?.message?.content?.trim();
+      if (!reply) {
+        lastErr = new Error(`${model}: empty response`);
+        console.warn("[assistant/openrouter]", lastErr.message);
+        continue;
+      }
+      return reply;
+    } catch (err) {
+      lastErr = err as Error;
+      if ((err as { status?: number })?.status === 401) throw err;
+    }
   }
-  if (rec.count >= 20) return true;
-  rec.count++;
-  return false;
+
+  throw lastErr ?? new Error("All OpenRouter models failed");
 }
+
+/* ── Rate limiting (per IP, 20 req / 60s) — Upstash sliding window ── */
+import { ratelimit } from "@/lib/rate-limit";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -123,7 +174,7 @@ export async function POST(req: NextRequest) {
 
   /* IP rate limit */
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  if (isRateLimited(ip)) {
+  if (!(await ratelimit("assistant", ip, { limit: 20, windowSec: 60 }))) {
     return new NextResponse("Too many requests", {
       status: 429,
       headers: { "Retry-After": "60" },
@@ -158,7 +209,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Last message must be from user" }, { status: 400 });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.OPENROUTER_API_KEY;
 
   // Helper: persist user + reply to assistant_conversations (fire-and-forget)
   function persistConversation(userContent: string, replyContent: string) {
@@ -166,90 +217,43 @@ export async function POST(req: NextRequest) {
     const base = { user_id: userId, ip_hash: ipHash, session_token: sessionToken };
     db.from("assistant_conversations").insert([
       { ...base, role: "user",      content: userContent.slice(0, 2500) },
-      { ...base, role: "assistant",  content: replyContent.slice(0, 2500) },
+      { ...base, role: "assistant", content: replyContent.slice(0, 2500) },
     ]).then(({ error }) => {
       if (error) console.error("[assistant] conversation persist failed:", error.message);
     });
   }
 
+  // Always go through OpenRouter — no canned keyword fallbacks. Previous
+  // versions returned hardcoded replies on missing key / 429 / errors, which
+  // produced identical "smart fallback" text for similar queries and masked
+  // real outages. We now surface the failure to the client.
   if (!apiKey) {
-    const fallback = getFallback(lastMessage.content);
-    persistConversation(lastMessage.content, fallback);
-    return NextResponse.json({ reply: fallback }, { status: 200 });
+    return NextResponse.json(
+      { error: "AI service is not configured. Please contact support." },
+      { status: 503 },
+    );
   }
 
   try {
-    const { GoogleGenerativeAI } = await import("@google/generative-ai");
-    const genAI = new GoogleGenerativeAI(apiKey);
-
-    const model = genAI.getGenerativeModel({
-      model: "gemini-2.0-flash",
-      systemInstruction: systemPrompt,
-      generationConfig: {
-        maxOutputTokens: 512,
-        temperature: 0.7,
-      },
-    });
-
-    /* Build Gemini history (all but last message) */
-    const history = sanitised.slice(0, -1).map((m) => ({
-      role:  m.role === "user" ? "user" : "model",
-      parts: [{ text: m.content }],
-    }));
-
-    const chat   = model.startChat({ history });
-    const result = await chat.sendMessage(lastMessage.content);
-    const reply  = result.response.text()?.trim();
-
-    if (!reply) throw new Error("Empty response from Gemini");
-
+    console.log("[assistant] calling OpenRouter, msgs=", sanitised.length);
+    const reply = await callOpenRouter(
+      [{ role: "system", content: systemPrompt }, ...sanitised],
+      apiKey,
+    );
     persistConversation(lastMessage.content, reply);
     return NextResponse.json({ reply });
   } catch (err) {
     const status = (err as { status?: number })?.status ?? 0;
-    const msg = String(err);
-    const isRetryable = status === 429 || status === 404 || status === 503
-      || msg.includes("quota") || msg.includes("Too Many Requests");
-    if (isRetryable) {
-      /* Quota / transient error — use smart keyword fallback so the widget still works */
-      const fallback = getFallback(lastMessage.content);
-      persistConversation(lastMessage.content, fallback);
-      return NextResponse.json({ reply: fallback }, { status: 200 });
+    console.error("[assistant] OpenRouter failed status=" + status + " —", err);
+    if (status === 429) {
+      return NextResponse.json(
+        { error: "Our AI is rate-limited right now. Please try again in a minute." },
+        { status: 429 },
+      );
     }
-    console.error("[assistant] Gemini error:", err);
-    const errorReply = "I'm having a moment — please try again. You can also reach us at hello@inai.am.";
-    persistConversation(lastMessage.content, errorReply);
-    return NextResponse.json({ reply: errorReply }, { status: 200 });
+    return NextResponse.json(
+      { error: "AI is temporarily unavailable. Please try again, or email hello@inai.am." },
+      { status: 502 },
+    );
   }
-}
-
-/* ── Smart fallback when no API key ── */
-function getFallback(message: string): string {
-  const m = message.toLowerCase();
-
-  if (/price|cost|how much|pricing|quote/.test(m))
-    return "All our solutions are custom-priced based on your specific requirements. The fastest way to get a number is a free 30-min discovery call — we send a proposal within 24 hours. [Book a call here](/book-demo).";
-
-  if (/solution|offer|what do|what can|crm|agent|automat|vision|erp|analytic|dashboard/.test(m))
-    return "We have 6 production-ready AI solutions across CRM, AI Agents, Automations, Computer Vision, ERP, and Analytics. Not sure which fits you? [Take our 5-minute AI quiz](/discover) or [browse the full catalog](/solutions).";
-
-  if (/quiz|discover|recomm|which/.test(m))
-    return "Our AI Discovery Quiz takes about 5 minutes and gives you a personalised shortlist of solutions for your business. [Start the quiz here](/discover).";
-
-  if (/book|demo|call|meeting|talk/.test(m))
-    return "You can book a free 30-minute discovery call and get a tailored proposal within 24 hours. [Schedule your call here](/book-demo).";
-
-  if (/about|who|company|team|Armenia/.test(m))
-    return "InAI is an AI solutions company based in Yerevan, Armenia, building custom AI for businesses across Armenia and internationally. [Learn more about us](/about).";
-
-  if (/career|job|work|hire|position/.test(m))
-    return "We're growing! Check our open positions at [Careers](/careers) or email hello@inai.am.";
-
-  if (/refer|partner|commission/.test(m))
-    return "Our referral programme lets you earn commission for every business you send our way. [See how it works](/referral).";
-
-  if (/hello|hi|hey|start|help/.test(m))
-    return "Hi! I'm InAI Assistant — your guide to finding the right AI solution for your business. You can [browse solutions](/solutions), [take our quiz](/discover), or [book a discovery call](/book-demo). What's the challenge you're trying to solve?";
-
-  return "Happy to help! Could you tell me a bit more about what you're looking for? I can help you find the right solution, navigate the site, or answer any questions about InAI. You can also [take our quick quiz](/discover) for a personalised recommendation.";
 }

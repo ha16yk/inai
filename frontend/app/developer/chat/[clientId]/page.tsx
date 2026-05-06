@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useT } from "@/lib/i18n";
 import { createBrowserClient } from "@supabase/ssr";
 
 interface Message {
@@ -35,7 +36,7 @@ function timeStr(iso: string) {
   return new Date(iso).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
 }
 
-function MediaPreview({ url, type, name }: { url: string; type: string; name?: string }) {
+function MediaPreview({ url, type, name, downloadLabel }: { url: string; type: string; name?: string; downloadLabel: string }) {
   if (type === "image") {
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="block mt-1">
@@ -54,7 +55,7 @@ function MediaPreview({ url, type, name }: { url: string; type: string; name?: s
         <path d="M2 2h7l3 3v7H2V2z" strokeLinejoin="round" />
         <path d="M9 2v3h3" strokeLinejoin="round" />
       </svg>
-      <span className="font-mono text-[10px] truncate max-w-[160px]">{name ?? "Download file"}</span>
+      <span className="font-mono text-[10px] truncate max-w-[160px]">{name ?? downloadLabel}</span>
     </a>
   );
 }
@@ -62,6 +63,7 @@ function MediaPreview({ url, type, name }: { url: string; type: string; name?: s
 export default function DeveloperChatPage({ params }: { params: Promise<{ clientId: string }> }) {
   const { clientId } = use(params);
   const { user } = useAuth();
+  const t = useT();
   const router = useRouter();
 
   const [messages,   setMessages]   = useState<Message[]>([]);
@@ -108,8 +110,6 @@ export default function DeveloperChatPage({ params }: { params: Promise<{ client
 
   useEffect(() => {
     syncMessages();
-    const id = setInterval(syncMessages, 3000);
-    return () => clearInterval(id);
   }, [syncMessages]);
 
   // ── Realtime messages + client typing ────────────────────────────────────────
@@ -271,7 +271,7 @@ export default function DeveloperChatPage({ params }: { params: Promise<{ client
             {client?.full_name ?? client?.email ?? "Loading..."}
           </div>
           <div className={`font-mono text-[9px] tracking-widest ${clientOnline ? "text-green-400" : "text-text-muted"}`}>
-            {clientTyping ? "typing..." : clientOnline ? "online" : "offline"}
+            {clientTyping ? t("developer.clientChat.typing") : clientOnline ? t("developer.clientChat.online") : t("developer.clientChat.offline")}
             {client?.company_name && !clientOnline && !clientTyping
               ? ` · ${client.company_name}`
               : ""}
@@ -282,7 +282,7 @@ export default function DeveloperChatPage({ params }: { params: Promise<{ client
           href="/developer"
           className="font-mono text-[9px] text-text-muted hover:text-text-primary tracking-widest uppercase transition-colors hidden sm:block"
         >
-          ← All Clients
+          {t("developer.clientChat.allClients")}
         </Link>
       </div>
 
@@ -291,7 +291,7 @@ export default function DeveloperChatPage({ params }: { params: Promise<{ client
         {messages.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full gap-3 text-center py-16">
             <p className="font-mono text-[10px] text-text-muted">
-              No messages yet. Start the conversation with {client?.full_name ?? "your client"}.
+              {t("developer.clientChat.noMessages")} {client?.full_name ?? t("developer.clientChat.yourClient")}.
             </p>
           </div>
         )}
@@ -310,7 +310,7 @@ export default function DeveloperChatPage({ params }: { params: Promise<{ client
                 >
                   {m.content && <span>{m.content}</span>}
                   {m.media_url && m.media_type && (
-                    <MediaPreview url={m.media_url} type={m.media_type} />
+                    <MediaPreview url={m.media_url} type={m.media_type} downloadLabel={t("developer.clientChat.downloadFile")} />
                   )}
                 </div>
                 <div className="flex items-center gap-1.5 px-1">
@@ -339,7 +339,7 @@ export default function DeveloperChatPage({ params }: { params: Promise<{ client
         {uploading && (
           <div className="flex justify-end">
             <div className="bg-cyan-primary/20 border border-cyan-primary/30 px-4 py-2.5 font-mono text-[10px] text-cyan-primary animate-pulse">
-              Uploading...
+              {t("developer.clientChat.uploading")}
             </div>
           </div>
         )}
@@ -363,7 +363,7 @@ export default function DeveloperChatPage({ params }: { params: Promise<{ client
           onClick={() => fileRef.current?.click()}
           disabled={uploading}
           className="p-2 text-text-muted hover:text-text-primary transition-colors disabled:opacity-40"
-          title="Attach file"
+          title={t("developer.clientChat.attachFile")}
         >
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d="M15 8.5L8 15.5a4.5 4.5 0 01-6.36-6.36L8.5 2.3a3 3 0 014.24 4.24L6.22 13.06a1.5 1.5 0 01-2.12-2.12L10 5" strokeLinecap="round" strokeLinejoin="round" />
@@ -379,7 +379,7 @@ export default function DeveloperChatPage({ params }: { params: Promise<{ client
               void send();
             }
           }}
-          placeholder={`Message ${client?.full_name ?? "client"}...`}
+          placeholder={`${t("developer.clientChat.messagePre")} ${client?.full_name ?? t("developer.clientChat.yourClient")}...`}
           className="flex-1 bg-bg-card border border-bg-border focus:border-cyan-primary/60 outline-none px-4 py-2.5 font-body text-sm text-text-primary placeholder:text-text-muted transition-colors duration-200"
         />
         <button

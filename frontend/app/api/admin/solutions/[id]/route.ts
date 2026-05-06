@@ -30,7 +30,11 @@ export async function GET(
   const { id } = await params;
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
 
-  const { data, error } = await svc().from("solutions").select("*").eq("id", id).single();
+  const { data, error } = await svc()
+    .from("solutions")
+    .select("id, slug, category, title_en, title_am, title_ru, short_desc_en, long_desc_en, roi_estimate, pricing_tier, pricing_from, demo_type, complexity_rating, industries, is_featured, is_published, created_at")
+    .eq("id", id)
+    .single();
   if (error) return NextResponse.json({ error: error.message }, { status: error.code === "PGRST116" ? 404 : 500 });
   return NextResponse.json(data);
 }

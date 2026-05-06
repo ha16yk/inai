@@ -4,13 +4,14 @@ import { createClient } from "@/lib/supabase/client";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useT } from "@/lib/i18n";
 import { apiFetch } from "@/lib/api/client";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface TextMsg {
   id:         string;
-  role:       "client" | "agent";
+  role:       "client" | "agent" | "developer";
   content:    string;
   created_at: string;
 }
@@ -32,30 +33,19 @@ interface StoryMsg {
 
 type Msg = TextMsg | StoryMsg;
 
-// ── Constants ─────────────────────────────────────────────────────────────────
-
-const GREETING = "Hi! I'm InAI Assistant. I can help you with project updates, solution questions, billing, or anything else. What can I help you with?";
-
-const STORY_TRIGGERS = /\b(solution|project|status|stage|progress|update|deliverable|timeline|phase|how.?s\s+it|where\s+are\s+we)\b/i;
-
-const ALL_STAGES: { id: string; label: string; desc: string }[] = [
-  { id: "development",   label: "Development",  desc: "Building core functionality"  },
-  { id: "testing",       label: "Testing",       desc: "Quality assurance & bug fixes" },
-  { id: "client_review", label: "Client Review", desc: "Your approval stage"          },
-  { id: "live",          label: "Live",          desc: "Deployed & running"            },
-  { id: "maintenance",   label: "Maintenance",   desc: "Ongoing support & updates"     },
-];
-
-const QUICK_CHIPS = [
-  { label: "Show me my project", story: true },
-  { label: "Project status",     story: false },
-  { label: "Pricing?",           story: false },
-  { label: "Book a call",        story: false },
-];
-
 // ── Stage card (story mode) ───────────────────────────────────────────────────
 
 function StageCard({ project }: { project: StoryProject }) {
+  const t = useT();
+
+  const ALL_STAGES = [
+    { id: "development",   label: t("chat.widget.stages.development"),   desc: t("chat.widget.stageDesc.development")   },
+    { id: "testing",       label: t("chat.widget.stages.testing"),       desc: t("chat.widget.stageDesc.testing")       },
+    { id: "client_review", label: t("chat.widget.stages.client_review"), desc: t("chat.widget.stageDesc.client_review") },
+    { id: "live",          label: t("chat.widget.stages.live"),          desc: t("chat.widget.stageDesc.live")          },
+    { id: "maintenance",   label: t("chat.widget.stages.maintenance"),   desc: t("chat.widget.stageDesc.maintenance")   },
+  ];
+
   const currentIdx  = ALL_STAGES.findIndex((s) => s.id === project.stage);
   const progressPct = Math.round(((currentIdx + 1) / ALL_STAGES.length) * 100);
 
@@ -63,7 +53,7 @@ function StageCard({ project }: { project: StoryProject }) {
     <div className="flex flex-col gap-2 w-full">
       <div className="flex items-center justify-between mb-1">
         <span className="font-display text-xs font-black text-text-primary">{project.solution_name}</span>
-        <span className="font-mono text-[8px] text-text-muted tracking-widest uppercase">{progressPct}% done</span>
+        <span className="font-mono text-[8px] text-text-muted tracking-widest uppercase">{progressPct}% {t("chat.widget.done")}</span>
       </div>
 
       {/* Progress bar */}
@@ -81,7 +71,7 @@ function StageCard({ project }: { project: StoryProject }) {
       {ALL_STAGES.map((s, i) => {
         const isCurrent = i === currentIdx;
         const isDone    = i < currentIdx;
-        const statusLabel = isDone ? "Completed" : isCurrent ? "In Progress" : "Pending";
+        const statusLabel = isDone ? t("chat.widget.status.completed") : isCurrent ? t("chat.widget.status.inProgress") : t("chat.widget.status.pending");
         const dotColor    = isDone ? "#10b981" : isCurrent ? "#00d4d0" : "#374151";
         const borderColor = isCurrent ? "#00d4d030" : isDone ? "#10b98120" : "#1a1a2e";
         const bgColor     = isCurrent ? "#00d4d008" : "transparent";
@@ -137,7 +127,7 @@ function StageCard({ project }: { project: StoryProject }) {
 
       {project.estimated_completion && (
         <div className="mt-1 font-mono text-[8px] text-text-muted tracking-widest">
-          EST. COMPLETION: {new Date(project.estimated_completion).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+          {t("chat.widget.estCompletion")}: {new Date(project.estimated_completion).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
         </div>
       )}
     </div>
@@ -148,6 +138,16 @@ function StageCard({ project }: { project: StoryProject }) {
 
 export function ChatWidget() {
   const { user } = useAuth();
+  const t        = useT();
+
+  const GREETING = t("chat.widget.greeting");
+
+  const QUICK_CHIPS = [
+    { label: t("chat.widget.chips.showProject"),   story: true  },
+    { label: t("chat.widget.chips.projectStatus"), story: false },
+    { label: t("chat.widget.chips.pricing"),       story: false },
+    { label: t("chat.widget.chips.bookCall"),      story: false },
+  ];
 
   const [open, setOpen]           = useState(false);
   const [messages, setMessages]   = useState<Msg[]>([]);
@@ -162,8 +162,12 @@ export function ChatWidget() {
   const bottomRef    = useRef<HTMLDivElement>(null);
   const inputRef     = useRef<HTMLInputElement>(null);
   const tooltipTimer = useRef<ReturnType<typeof setTimeout>>();
+  const openRef      = useRef(open);
 
-  // Load history + realtime subscription
+  // Keep openRef in sync so the realtime callback always reads current open state
+  useEffect(() => { openRef.current = open; }, [open]);
+
+  // Load history + realtime subscription (never re-run on open toggle)
   useEffect(() => {
     if (!user || loaded) return;
     setLoaded(true);
@@ -184,14 +188,16 @@ export function ChatWidget() {
         (payload: { new: TextMsg }) => {
           setMessages((prev) => {
             if (prev.some((m) => m.id === payload.new.id)) return prev;
-            if (!open && payload.new.role === "agent") setUnread((n) => n + 1);
+            // agent replies come directly from the API response — skip realtime duplicates
+            if (payload.new.role === "agent") return prev;
+            if (!openRef.current && payload.new.role !== "client") setUnread((n) => n + 1);
             return [...prev, payload.new];
           });
         })
       .subscribe();
 
     return () => { void supabase.removeChannel(channel); };
-  }, [user, loaded, open]);
+  }, [user, loaded]);
 
   // Scroll to bottom
   useEffect(() => {
@@ -222,22 +228,30 @@ export function ChatWidget() {
       if (!proj) {
         setMessages((prev) => [...prev, {
           id: `a-${Date.now()}`, role: "agent" as const,
-          content: "I don't see any active projects for your account yet. Once a solution is assigned, I'll walk you through every stage here.",
+          content: t("chat.widget.noProject"),
           created_at: new Date().toISOString(),
         }]);
         return;
       }
 
+      const stageLabels: Record<string, string> = {
+        development:   t("chat.widget.stages.development"),
+        testing:       t("chat.widget.stages.testing"),
+        client_review: t("chat.widget.stages.client_review"),
+        live:          t("chat.widget.stages.live"),
+        maintenance:   t("chat.widget.stages.maintenance"),
+      };
+
       const intro: TextMsg = {
         id: `intro-${Date.now()}`, role: "agent",
-        content: "Let me walk you through your solution journey — here's where things stand:",
+        content: t("chat.widget.storyIntro"),
         created_at: new Date().toISOString(),
       };
       const story: StoryMsg = {
         id: `story-${Date.now()}`, role: "story",
         project: proj, created_at: new Date().toISOString(),
       };
-      const currentStageName = ALL_STAGES.find((s) => s.id === proj.stage)?.label ?? proj.stage;
+      const currentStageName = stageLabels[proj.stage] ?? proj.stage;
       const followUp: TextMsg = {
         id: `fu-${Date.now()}`, role: "agent",
         content: `You're currently in the **${currentStageName}** phase. ${proj.stage_description ?? "Our team is actively working on your solution."} Need any clarification or want to discuss next steps?`,
@@ -266,7 +280,7 @@ export function ChatWidget() {
     } catch {
       setMessages((prev) => [...prev, {
         id: `a-${Date.now()}`, role: "agent" as const,
-        content: "Sorry, I couldn't load your project data right now. Please try again or contact support.",
+        content: t("chat.widget.errorLoad"),
         created_at: new Date().toISOString(),
       }]);
     } finally {
@@ -288,20 +302,24 @@ export function ChatWidget() {
     };
     setMessages((prev) => [...prev, userMsg]);
 
-    // Detect story trigger — save the user message via API first, then show story mode
-    if (STORY_TRIGGERS.test(text)) {
-      // Persist the user's message so it's recorded in support_messages
-      apiFetch("/api/chat/message", { method: "POST", body: JSON.stringify({ message: text }) })
-        .catch(() => { /* non-blocking */ });
-      setSending(false);
-      await triggerStoryMode();
-      return;
-    }
-
     try {
-      await apiFetch("/api/chat/message", { method: "POST", body: JSON.stringify({ message: text }) });
+      const res = await apiFetch("/api/chat/message", { method: "POST", body: JSON.stringify({ message: text }) });
+      let reply: string;
+      if (res.status === 429) {
+        reply = t("chat.widget.rateLimited");
+      } else {
+        const data = await res.json().catch(() => ({})) as { reply?: string; error?: string };
+        reply = data.reply ?? (data.error ? `Sorry — ${data.error}` : t("chat.widget.errorSend"));
+      }
+      setMessages((prev) => [...prev, {
+        id: `a-${Date.now()}`, role: "agent" as const,
+        content: reply, created_at: new Date().toISOString(),
+      }]);
     } catch {
-      setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
+      setMessages((prev) => [
+        ...prev.filter((m) => m.id !== userMsg.id),
+        { id: `err-${Date.now()}`, role: "agent" as const, content: t("chat.widget.errorSend"), created_at: new Date().toISOString() },
+      ]);
     } finally {
       setSending(false);
     }
@@ -347,15 +365,15 @@ export function ChatWidget() {
                     style={{ borderColor: "#050508" }} />
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-mono text-[10px] text-text-primary tracking-widest font-bold">InAI Assistant</span>
-                  <span className="font-mono text-[8px] text-emerald-400 tracking-widest">Online · Powered by Gemini</span>
+                  <span className="font-mono text-[10px] text-text-primary tracking-widest font-bold">{t("chat.widget.title")}</span>
+                  <span className="font-mono text-[8px] text-emerald-400 tracking-widest">{t("chat.widget.online")}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 {messages.length > 0 && (
                   <button onClick={() => setMessages([])}
                     className="font-mono text-[7px] text-text-muted hover:text-text-primary tracking-widest uppercase transition-colors px-1.5 py-0.5 border border-bg-border">
-                    New
+                    {t("chat.assistant.newChat")}
                   </button>
                 )}
                 <button onClick={() => setOpen(false)}
@@ -369,7 +387,7 @@ export function ChatWidget() {
                 <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex justify-start">
                   <div className="max-w-[88%] px-3.5 py-2.5 border font-body text-xs text-text-secondary leading-relaxed"
                     style={{ background: "#0d0d18", borderColor: "#1a1a2e" }}>
-                    <span className="font-mono text-[7px] text-cyan-primary block mb-1.5 tracking-widest uppercase">InAI Assistant</span>
+                    <span className="font-mono text-[7px] text-cyan-primary block mb-1.5 tracking-widest uppercase">{t("chat.widget.title")}</span>
                     {GREETING}
                   </div>
                 </motion.div>
@@ -389,7 +407,7 @@ export function ChatWidget() {
                       <div className="w-full px-3.5 py-3 border"
                         style={{ background: "#0d0d18", borderColor: "#1a1a2e" }}>
                         <span className="font-mono text-[7px] text-cyan-primary block mb-3 tracking-widest uppercase">
-                          Project Journey
+                          {t("chat.widget.storyIntroLabel")}
                         </span>
                         <StageCard project={m.project} />
                       </div>
@@ -404,7 +422,10 @@ export function ChatWidget() {
                         }
                       >
                         {m.role === "agent" && (
-                          <span className="font-mono text-[7px] text-cyan-primary block mb-1.5 tracking-widest uppercase">InAI Assistant</span>
+                          <span className="font-mono text-[7px] text-cyan-primary block mb-1.5 tracking-widest uppercase">{t("chat.widget.title")}</span>
+                        )}
+                        {m.role === "developer" && (
+                          <span className="font-mono text-[7px] text-violet-400 block mb-1.5 tracking-widest uppercase">{t("chat.widget.yourDeveloper")}</span>
                         )}
                         {m.content}
                       </div>
@@ -452,7 +473,7 @@ export function ChatWidget() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKey}
-                placeholder="Message InAI Assistant..."
+                placeholder={t("chat.widget.placeholder")}
                 disabled={sending || storyLoading}
                 className="flex-1 bg-bg-surface px-4 py-3 font-body text-sm text-text-primary placeholder:text-text-muted outline-none disabled:opacity-60"
               />
@@ -478,7 +499,7 @@ export function ChatWidget() {
             className="fixed bottom-[78px] right-16 z-50 px-3 py-2 border border-bg-border bg-bg-card shadow-lg pointer-events-none"
           >
             <span className="font-body text-xs text-text-secondary whitespace-nowrap">
-              Need help? Ask me anything
+              {t("chat.widget.tooltip")}
             </span>
             <div className="absolute right-[-5px] top-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-bg-card border-r border-t border-bg-border rotate-45" />
           </motion.div>
@@ -505,7 +526,7 @@ export function ChatWidget() {
             ? "0 0 28px rgba(0,212,208,0.55), 0 4px 20px rgba(0,0,0,0.4)"
             : "0 0 16px rgba(0,212,208,0.25), 0 4px 16px rgba(0,0,0,0.4)",
         }}
-        aria-label="Open InAI Assistant"
+        aria-label={t("chat.widget.openWidget")}
       >
         {/* Pulse ring */}
         {!open && (

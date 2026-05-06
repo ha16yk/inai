@@ -29,19 +29,7 @@ function svc() {
   );
 }
 
-// IP rate limit for anonymous callers (Gemini calls are expensive)
-const _discoverIpStore = new Map<string, { count: number; resetAt: number }>();
-function isDiscoverIpRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const rec = _discoverIpStore.get(ip);
-  if (!rec || now > rec.resetAt) {
-    _discoverIpStore.set(ip, { count: 1, resetAt: now + 3_600_000 });
-    return false;
-  }
-  if (rec.count >= 10) return true;
-  rec.count += 1;
-  return false;
-}
+import { ratelimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   const cl = req.headers.get("content-length");
@@ -53,7 +41,7 @@ export async function POST(req: NextRequest) {
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     req.headers.get("x-real-ip") ??
     "unknown";
-  if (isDiscoverIpRateLimited(ip)) {
+  if (!(await ratelimit("discover", ip, { limit: 10, windowSec: 3600 }))) {
     return new NextResponse("Too many requests", {
       status: 429,
       headers: { "Retry-After": "3600", "Content-Type": "text/plain" },

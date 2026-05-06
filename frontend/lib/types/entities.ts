@@ -5,7 +5,7 @@
 
 export type BillingCycle = "monthly" | "annual" | "one_time";
 export type AssignmentStatus = "active" | "paused" | "cancelled";
-export type InvoiceStatus = "draft" | "sent" | "pending_review" | "paid" | "overdue";
+export type InvoiceStatus = "draft" | "sent" | "pending_review" | "paid" | "overdue" | "cancelled";
 export type ProjectStage = "development" | "testing" | "client_review" | "live" | "maintenance";
 
 export interface SolutionAssignment {

@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { createNotification } from "@/lib/notifications";
 
 function svc() {
   return createServerClient(
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
   let query = db
     .from("solution_assignments")
     .select(`
-      *,
+      id, client_id, project_id, solution_id, billing_cycle, price_amd, status, start_date, next_billing_date, notes, created_at,
       solution:solutions(id, title_en, slug, category),
       client:profiles!client_id(id, full_name, company_name),
       project:projects!solution_assignments_project_id_fkey(id, solution_name, stage, deadline, developer_id, developer:profiles!developer_id(id, full_name))
@@ -136,6 +137,24 @@ export async function POST(req: NextRequest) {
   // If we created a project, link it back to the assignment
   if (project_id && data) {
     await db.from("projects").update({ assignment_id: (data as { id: string }).id }).eq("id", project_id);
+  }
+
+  // Notify client about new solution assigned (fire-and-forget)
+  void createNotification(client_id, {
+    type:    "solution",
+    title:   "New Solution Assigned",
+    message: `A new solution "${solution_title}" has been created for you.`,
+    link:    "/dashboard/solutions",
+  });
+
+  // Notify developer if one was assigned
+  if (developer_id) {
+    void createNotification(developer_id, {
+      type:    "project",
+      title:   "New Project Assigned",
+      message: `You have been assigned to "${solution_title}".`,
+      link:    "/developer/projects",
+    });
   }
 
   return NextResponse.json(data, { status: 201 });

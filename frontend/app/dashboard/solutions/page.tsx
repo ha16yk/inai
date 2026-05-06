@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { Button } from "@/components/ui/Button";
 import { apiFetch } from "@/lib/api/client";
+import { useT } from "@/lib/i18n";
 
 interface Project {
   id: string;
@@ -35,16 +36,10 @@ interface OverviewData {
   errors: string[];
 }
 
-const STAGES = [
-  { key: "development",   label: "Development",  color: "#60a5fa" },
-  { key: "testing",       label: "Testing",      color: "#facc15" },
-  { key: "client_review", label: "Review",       color: "#fb923c" },
-  { key: "live",          label: "Live",         color: "#00d4d0" },
-  { key: "maintenance",   label: "Maintenance",  color: "#a0a0a0" },
-];
-const STAGE_COLOR: Record<string, string> = Object.fromEntries(STAGES.map(s => [s.key, s.color]));
-
-const CYCLE_LABEL: Record<string, string> = { monthly: "Monthly", annual: "Annual", one_time: "One-time" };
+const STAGE_COLORS: Record<string, string> = {
+  development: "#60a5fa", testing: "#facc15", client_review: "#fb923c",
+  live: "#00d4d0", maintenance: "#a0a0a0",
+};
 
 const STATUS_BADGE: Record<string, string> = {
   active:    "text-emerald-400 border-emerald-400/30 bg-emerald-400/5",
@@ -57,14 +52,16 @@ function fmtDate(s: string | null) {
   return new Date(s).toLocaleDateString("en", { year: "numeric", month: "short", day: "numeric" });
 }
 
-function StageBar({ stage }: { stage: string }) {
-  const stageIdx = STAGES.findIndex(s => s.key === stage);
-  const color = STAGE_COLOR[stage] ?? "#555";
+const STAGE_KEYS = ["development", "testing", "client_review", "live", "maintenance"];
+
+function StageBar({ stage, stageLabels }: { stage: string; stageLabels: Record<string, string> }) {
+  const stageIdx = STAGE_KEYS.findIndex(k => k === stage);
+  const color = STAGE_COLORS[stage] ?? "#555";
   return (
     <div>
       <div className="flex items-center gap-1 mb-1.5">
-        {STAGES.map((s, i) => (
-          <div key={s.key} className="flex items-center gap-1 flex-1">
+        {STAGE_KEYS.map((key, i) => (
+          <div key={key} className="flex items-center gap-1 flex-1">
             <div className="h-px flex-1 transition-all duration-500"
               style={{ background: i <= stageIdx ? color : "#333" }} />
             <div className="size-2 rounded-full shrink-0 transition-all duration-500"
@@ -73,9 +70,9 @@ function StageBar({ stage }: { stage: string }) {
         ))}
       </div>
       <div className="flex items-center gap-1">
-        {STAGES.map((s, i) => (
-          <span key={s.key} className={`font-mono text-[8px] tracking-widest flex-1 ${i === stageIdx ? "text-text-primary" : "text-text-muted opacity-40"}`}>
-            {s.label}
+        {STAGE_KEYS.map((key, i) => (
+          <span key={key} className={`font-mono text-[8px] tracking-widest flex-1 ${i === stageIdx ? "text-text-primary" : "text-text-muted opacity-40"}`}>
+            {stageLabels[key] ?? key.replace("_", " ")}
           </span>
         ))}
       </div>
@@ -84,6 +81,19 @@ function StageBar({ stage }: { stage: string }) {
 }
 
 export default function SolutionsAndProjectsPage() {
+  const t = useT();
+  const CYCLE_LABEL: Record<string, string> = {
+    monthly: t("dashboard.billingCycles.monthly").replace("/ ", ""),
+    annual: t("dashboard.billingCycles.annual").replace("/ ", ""),
+    one_time: t("dashboard.billingCycles.one_time"),
+  };
+  const stageLabels: Record<string, string> = {
+    development:   t("dashboard.projectStages.development"),
+    testing:       t("dashboard.projectStages.testing"),
+    client_review: t("dashboard.projectStages.client_review"),
+    live:          t("dashboard.projectStages.live"),
+    maintenance:   t("dashboard.projectStages.maintenance"),
+  };
   const [data, setData] = useState<OverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -103,22 +113,28 @@ export default function SolutionsAndProjectsPage() {
 
   // Build a map: assignment_id → assignment
   const assignmentById = new Map((data?.assignments ?? []).map(a => [a.id, a]));
-  // Projects linked to assignments
-  const linkedProjects = (data?.projects ?? []).filter(p => p.assignment_id);
-  // Standalone projects (no assignment)
-  const standaloneProjects = (data?.projects ?? []).filter(p => !p.assignment_id);
+  // Projects linked to an active/paused assignment → "active solutions" section.
+  // Projects whose assignment is completed (or whose assignment server-side
+  // dropped, e.g. cancelled) fall through to the standalone "Projects" section.
+  const isLiveAssignment = (id: string | null) => {
+    if (!id) return false;
+    const a = assignmentById.get(id);
+    return !!a && a.status !== "completed" && a.status !== "cancelled";
+  };
+  const linkedProjects = (data?.projects ?? []).filter(p => isLiveAssignment(p.assignment_id));
+  const standaloneProjects = (data?.projects ?? []).filter(p => !isLiveAssignment(p.assignment_id));
 
   const hasAnything = (data?.projects.length ?? 0) > 0 || (data?.assignments.length ?? 0) > 0;
 
   return (
     <div className="p-4 md:p-8 max-w-4xl mx-auto">
       <div className="pt-4 pb-8 flex flex-col gap-2">
-        <BracketLabel variant="default">Client Portal</BracketLabel>
+        <BracketLabel variant="default">{t("dashboard.solutionsPage.badge")}</BracketLabel>
         <h1 className="font-display text-2xl md:text-3xl font-black text-text-primary tracking-tight">
-          My Solutions & Projects
+          {t("dashboard.solutionsPage.heading")}
         </h1>
         <p className="font-body text-sm text-text-secondary">
-          All your active AI solutions and running projects in one place.
+          {t("dashboard.solutionsPage.subtitle")}
         </p>
       </div>
 
@@ -142,13 +158,13 @@ export default function SolutionsAndProjectsPage() {
         </div>
       ) : !hasAnything ? (
         <div className="py-20 text-center border border-dashed border-bg-border">
-          <p className="font-body text-sm text-text-secondary">No solutions or projects yet.</p>
+          <p className="font-body text-sm text-text-secondary">{t("dashboard.solutionsPage.noContent")}</p>
           <p className="font-mono text-[10px] text-text-muted mt-1 tracking-widest">
-            Once your account is set up you&apos;ll see everything here.
+            {t("dashboard.solutionsPage.noContentHint")}
           </p>
           <Link href="/book-demo"
             className="inline-block mt-4 font-mono text-[10px] text-cyan-primary tracking-widest uppercase hover:underline">
-            Book a demo to get started
+            {t("dashboard.solutionsPage.bookDemo")}
           </Link>
         </div>
       ) : (
@@ -159,7 +175,7 @@ export default function SolutionsAndProjectsPage() {
             <section>
               <div className="flex items-center gap-3 mb-4">
                 <span className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
-                  Active Solutions
+                  {t("dashboard.solutionsPage.activeSolutions")}
                 </span>
                 <div className="flex-1 h-px bg-bg-border" />
               </div>
@@ -167,7 +183,7 @@ export default function SolutionsAndProjectsPage() {
                 {linkedProjects.map(p => {
                   const assignment = p.assignment_id ? assignmentById.get(p.assignment_id) : null;
                   const solution = assignment?.solution ?? null;
-                  const stageColor = STAGE_COLOR[p.stage] ?? "#555";
+                  const stageColor = STAGE_COLORS[p.stage] ?? "#555";
                   const isOverdue = p.deadline && new Date(p.deadline) < new Date() && p.stage !== "live";
 
                   return (
@@ -211,25 +227,25 @@ export default function SolutionsAndProjectsPage() {
                         <p className="font-body text-xs text-text-secondary mb-4">{p.stage_description}</p>
                       )}
 
-                      <StageBar stage={p.stage} />
+                      <StageBar stage={p.stage} stageLabels={stageLabels} />
 
                       <div className="flex items-center justify-between mt-3 flex-wrap gap-2">
                         <div className="flex items-center gap-4">
                           {p.estimated_completion && (
                             <span className="font-mono text-[9px] text-text-muted tracking-widest">
-                              Est. done: {fmtDate(p.estimated_completion)}
+                              {t("dashboard.solutionsPage.estDone")} {fmtDate(p.estimated_completion)}
                             </span>
                           )}
                           {p.deadline && (
                             <span className={`font-mono text-[9px] tracking-widest ${isOverdue ? "text-red-400" : "text-text-muted"}`}>
-                              {isOverdue ? "⚠ Overdue: " : "Deadline: "}{fmtDate(p.deadline)}
+                              {isOverdue ? t("dashboard.solutionsPage.overdueLabel") : t("dashboard.solutionsPage.deadline")} {fmtDate(p.deadline)}
                             </span>
                           )}
                         </div>
                         {assignment?.next_billing_date && (
                           <Link href="/dashboard/billing"
                             className="font-mono text-[9px] text-cyan-primary tracking-widest uppercase hover:underline">
-                            Next bill: {fmtDate(assignment.next_billing_date)} →
+                            {t("dashboard.solutionsPage.nextBill")} {fmtDate(assignment.next_billing_date)} →
                           </Link>
                         )}
                       </div>
@@ -238,10 +254,10 @@ export default function SolutionsAndProjectsPage() {
                       {p.stage === "client_review" && (
                         <div className="mt-4 pt-3 border-t border-bg-border/50">
                           <span className="font-mono text-[10px] text-orange-400 tracking-widest uppercase block mb-2">
-                            Action Required — Review & Approve
+                            {t("dashboard.solutionsPage.actionRequired")}
                           </span>
                           <Link href="/dashboard/projects">
-                            <Button variant="filled" size="sm">Review Project →</Button>
+                            <Button variant="filled" size="sm">{t("dashboard.solutionsPage.reviewProject")}</Button>
                           </Link>
                         </div>
                       )}
@@ -257,13 +273,13 @@ export default function SolutionsAndProjectsPage() {
             <section>
               <div className="flex items-center gap-3 mb-4">
                 <span className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
-                  Projects
+                  {t("dashboard.solutionsPage.projects")}
                 </span>
                 <div className="flex-1 h-px bg-bg-border" />
               </div>
               <div className="flex flex-col gap-4">
                 {standaloneProjects.map(p => {
-                  const stageColor = STAGE_COLOR[p.stage] ?? "#555";
+                  const stageColor = STAGE_COLORS[p.stage] ?? "#555";
                   const isOverdue = p.deadline && new Date(p.deadline) < new Date() && p.stage !== "live";
 
                   return (
@@ -285,18 +301,18 @@ export default function SolutionsAndProjectsPage() {
                         </span>
                       </div>
 
-                      <StageBar stage={p.stage} />
+                      <StageBar stage={p.stage} stageLabels={stageLabels} />
 
                       {(p.estimated_completion || p.deadline) && (
                         <div className="flex items-center gap-4 mt-3">
                           {p.estimated_completion && (
                             <span className="font-mono text-[9px] text-text-muted tracking-widest">
-                              Est. done: {fmtDate(p.estimated_completion)}
+                              {t("dashboard.solutionsPage.estDone")} {fmtDate(p.estimated_completion)}
                             </span>
                           )}
                           {p.deadline && (
                             <span className={`font-mono text-[9px] tracking-widest ${isOverdue ? "text-red-400" : "text-text-muted"}`}>
-                              {isOverdue ? "⚠ Overdue: " : "Deadline: "}{fmtDate(p.deadline)}
+                              {isOverdue ? t("dashboard.solutionsPage.overdueLabel") : t("dashboard.solutionsPage.deadline")} {fmtDate(p.deadline)}
                             </span>
                           )}
                         </div>
@@ -305,10 +321,10 @@ export default function SolutionsAndProjectsPage() {
                       {p.stage === "client_review" && (
                         <div className="mt-4 pt-3 border-t border-bg-border/50">
                           <span className="font-mono text-[10px] text-orange-400 tracking-widest uppercase block mb-2">
-                            Action Required — Review & Approve
+                            {t("dashboard.solutionsPage.actionRequired")}
                           </span>
                           <Link href="/dashboard/projects">
-                            <Button variant="filled" size="sm">Review Project →</Button>
+                            <Button variant="filled" size="sm">{t("dashboard.solutionsPage.reviewProject")}</Button>
                           </Link>
                         </div>
                       )}

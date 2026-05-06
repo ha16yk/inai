@@ -27,7 +27,7 @@ export async function GET(
 
   const { data, error } = await db
     .from("invoices")
-    .select("*")
+    .select("id, client_id, assignment_id, solution_name, amount, total, total_amd, currency, status, due_date, created_at")
     .eq("assignment_id", id)
     .order("created_at", { ascending: false });
 

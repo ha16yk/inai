@@ -6,6 +6,7 @@ import Link from "next/link";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useT } from "@/lib/i18n";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 import type { SolutionAssignment, Invoice, Project, AssignmentStatus, InvoiceStatus } from "@/lib/types/entities";
 
@@ -24,23 +25,13 @@ interface Notification {
   created_at: string;
 }
 
-/* ── Constants ────────────────────────────────────────────────── */
-const PROJECT_STAGES = [
-  { key: "development",   label: "Development",  color: "#60a5fa" },
-  { key: "testing",       label: "Testing",      color: "#facc15" },
-  { key: "client_review", label: "Review",       color: "#fb923c" },
-  { key: "live",          label: "Live",         color: "#00d4d0" },
-  { key: "maintenance",   label: "Maintenance",  color: "#a0a0a0" },
-] as const;
-
-const STAGE_COLOR: Record<string, string> = Object.fromEntries(
-  PROJECT_STAGES.map(s => [s.key, s.color]),
-);
-
-const CYCLE_LABEL: Record<string, string> = {
-  monthly:  "/ mo",
-  annual:   "/ yr",
-  one_time: "one-time",
+/* ── Constants (non-translated) ───────────────────────────────── */
+const STAGE_COLORS: Record<string, string> = {
+  development:   "#60a5fa",
+  testing:       "#facc15",
+  client_review: "#fb923c",
+  live:          "#00d4d0",
+  maintenance:   "#a0a0a0",
 };
 
 const ASSIGNMENT_STATUS_STYLE: Record<AssignmentStatus, string> = {
@@ -49,20 +40,13 @@ const ASSIGNMENT_STATUS_STYLE: Record<AssignmentStatus, string> = {
   cancelled: "text-text-muted   border-bg-border",
 };
 
-const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
-  draft:          "Draft",
-  sent:           "Awaiting Payment",
-  pending_review: "Under Review",
-  paid:           "Paid",
-  overdue:        "Overdue",
-};
-
 const INVOICE_STATUS_COLOR: Record<InvoiceStatus, string> = {
   draft:          "text-text-muted",
   sent:           "text-yellow-400",
   pending_review: "text-orange-400",
   paid:           "text-cyan-primary",
   overdue:        "text-red-400",
+  cancelled:      "text-text-muted line-through",
 };
 
 /* ── Helpers ─────────────────────────────────────────────────── */
@@ -85,13 +69,31 @@ type Tab = "projects" | "invoices" | "solutions";
 /* ── Component ────────────────────────────────────────────────── */
 export default function DashboardPage() {
   const { user } = useAuth();
+  const t        = useT();
+
   const [profile,       setProfile]       = useState<Profile | null>(null);
   const [assignments,   setAssignments]   = useState<SolutionAssignment[]>([]);
   const [invoices,      setInvoices]      = useState<Invoice[]>([]);
   const [projects,      setProjects]      = useState<Project[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading,       setLoading]       = useState(true);
+  const [loadError,     setLoadError]     = useState<string | null>(null);
   const [tab,           setTab]           = useState<Tab>("projects");
+
+  const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
+    draft:          t("dashboard.invoiceStatuses.draft"),
+    sent:           t("dashboard.invoiceStatuses.sent"),
+    pending_review: t("dashboard.invoiceStatuses.pending_review"),
+    paid:           t("dashboard.invoiceStatuses.paid"),
+    overdue:        t("dashboard.invoiceStatuses.overdue"),
+    cancelled:      t("dashboard.invoiceStatuses.cancelled"),
+  };
+
+  const CYCLE_LABEL: Record<string, string> = {
+    monthly:  t("dashboard.billingCycles.monthly"),
+    annual:   t("dashboard.billingCycles.annual"),
+    one_time: t("dashboard.billingCycles.one_time"),
+  };
 
   useEffect(() => {
     const supabase = createClient();
@@ -125,9 +127,12 @@ export default function DashboardPage() {
         setProjects(overview.projects ?? []);
         setNotifications(notif.data ?? []);
         setLoading(false);
-      }).catch(() => setLoading(false));
+      }).catch((e: Error) => {
+        setLoadError(e.message || "Failed to load dashboard");
+        setLoading(false);
+      });
     });
-  }, [user]);
+  }, []);
 
   const handleOnboardingComplete = () => {
     setProfile(p => p ? { ...p, onboarding_complete: true } : p);
@@ -154,9 +159,9 @@ export default function DashboardPage() {
 
         {/* ── Header ─────────────────────────────────────────── */}
         <div className="pt-4 pb-8 flex flex-col gap-2">
-          <BracketLabel variant="cyan">Dashboard</BracketLabel>
+          <BracketLabel variant="cyan">{t("dashboard.title")}</BracketLabel>
           <h1 className="font-display text-3xl font-black text-text-primary tracking-tight">
-            Welcome back{profile?.full_name ? `, ${profile.full_name.split(" ")[0]}` : ""}
+            {t("dashboard.welcomeBack")}{profile?.full_name ? `, ${profile.full_name.split(" ")[0]}` : ""}
           </h1>
           {profile?.company_name && (
             <p className="font-mono text-[10px] text-text-muted tracking-widest uppercase">
@@ -170,7 +175,7 @@ export default function DashboardPage() {
           <section className="mb-8">
             <div className="flex items-center justify-between mb-3">
               <h2 className="font-mono text-[10px] tracking-widest text-text-muted uppercase">
-                Notifications ({notifications.length})
+                {t("dashboard.notifications")} ({notifications.length})
               </h2>
               <button
                 onClick={async () => {
@@ -181,7 +186,7 @@ export default function DashboardPage() {
                 }}
                 className="font-mono text-[9px] text-text-muted hover:text-cyan-primary transition-colors tracking-widest uppercase min-h-[36px] px-2"
               >
-                Mark all read
+                {t("dashboard.markAllRead")}
               </button>
             </div>
             <div className="flex flex-col gap-2">
@@ -199,6 +204,12 @@ export default function DashboardPage() {
           </section>
         )}
 
+        {loadError && !loading && (
+          <div className="mb-6 px-4 py-3 border border-red-500/30 bg-red-500/5 font-mono text-xs text-red-400">
+            {loadError}
+          </div>
+        )}
+
         {loading ? (
           <div className="flex flex-col gap-3">
             {[1, 2, 3].map(i => <div key={i} className="h-24 bg-bg-card border border-bg-border animate-pulse" />)}
@@ -208,23 +219,23 @@ export default function DashboardPage() {
             {/* ── Summary cards ──────────────────────────────── */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
               <SummaryCard
-                label="Active Solutions"
+                label={t("dashboard.activeSolutions")}
                 value={String(activeSolutions)}
                 accent={activeSolutions > 0}
               />
               <SummaryCard
-                label="Outstanding"
-                value={totalUnpaid > 0 ? fmtAMD(totalUnpaid) : "None"}
+                label={t("dashboard.outstanding")}
+                value={totalUnpaid > 0 ? fmtAMD(totalUnpaid) : t("dashboard.none")}
                 accent={totalUnpaid > 0}
                 accentColor="yellow"
               />
               <SummaryCard
-                label="Active Projects"
+                label={t("dashboard.activeProjects")}
                 value={String(activeProjects.length)}
                 accent={activeProjects.length > 0}
               />
               <SummaryCard
-                label="Next Billing"
+                label={t("dashboard.nextBilling")}
                 value={fmtDate(nextBilling)}
                 accent={false}
               />
@@ -235,35 +246,35 @@ export default function DashboardPage() {
               <div className="mb-6 p-4 border border-yellow-500/30 bg-yellow-500/5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <span className="font-mono text-[10px] text-yellow-400 tracking-widest uppercase block mb-1">
-                    Payment Due
+                    {t("dashboard.paymentDue")}
                   </span>
                   <span className="font-body text-sm text-text-primary">
-                    You have{" "}
-                    <strong>{unpaidInvoices.length}</strong> unpaid invoice{unpaidInvoices.length !== 1 ? "s" : ""} totalling{" "}
-                    <strong className="text-yellow-400">{fmtAMD(totalUnpaid)}</strong>.
+                    {unpaidInvoices.length}{" "}
+                    {INVOICE_STATUS_LABEL["sent"]}{" "}·{" "}
+                    <strong className="text-yellow-400">{fmtAMD(totalUnpaid)}</strong>
                   </span>
                 </div>
                 <Link href={`/dashboard/billing/pay/${unpaidInvoices[0].id}`}>
-                  <Button variant="filled" size="sm">Pay Now →</Button>
+                  <Button variant="filled" size="sm">{t("dashboard.payNow")}</Button>
                 </Link>
               </div>
             )}
 
             {/* ── Tabs ─────────────────────────────────────────── */}
             <div className="flex gap-0 mb-6 border-b border-bg-border overflow-x-auto">
-              {(["projects", "invoices", "solutions"] as Tab[]).map(t => (
+              {(["projects", "invoices", "solutions"] as Tab[]).map(tabKey => (
                 <button
-                  key={t}
-                  onClick={() => setTab(t)}
+                  key={tabKey}
+                  onClick={() => setTab(tabKey)}
                   className={`px-4 sm:px-5 py-3 min-h-[44px] whitespace-nowrap font-mono text-[10px] tracking-widest uppercase transition-colors border-b-2 -mb-px ${
-                    tab === t
+                    tab === tabKey
                       ? "border-cyan-primary text-cyan-primary"
                       : "border-transparent text-text-muted hover:text-text-primary"
                   }`}
                 >
-                  {t === "projects"  ? `Projects (${activeProjects.length})`          : ""}
-                  {t === "invoices"  ? `Invoices (${invoices.length})`                 : ""}
-                  {t === "solutions" ? `Solutions (${assignments.length})`             : ""}
+                  {tabKey === "projects"  ? `${t("dashboard.tabs.projects")} (${activeProjects.length})`   : ""}
+                  {tabKey === "invoices"  ? `${t("dashboard.tabs.invoices")} (${invoices.length})`          : ""}
+                  {tabKey === "solutions" ? `${t("dashboard.tabs.solutions")} (${assignments.length})`      : ""}
                 </button>
               ))}
             </div>
@@ -273,8 +284,8 @@ export default function DashboardPage() {
               <div className="flex flex-col gap-4">
                 {projects.length === 0 ? (
                   <EmptyState
-                    msg="No projects yet."
-                    hint="Projects appear here once your team starts work on your solution."
+                    msg={t("dashboard.noProjects")}
+                    hint={t("dashboard.noProjectsHint")}
                   />
                 ) : (
                   projects.map(p => <ProjectCard key={p.id} project={p} />)
@@ -287,8 +298,8 @@ export default function DashboardPage() {
               <div className="flex flex-col gap-3">
                 {invoices.length === 0 ? (
                   <EmptyState
-                    msg="No invoices yet."
-                    hint="Invoices will appear here once your solution is live."
+                    msg={t("dashboard.noInvoices")}
+                    hint={t("dashboard.noInvoicesHint")}
                   />
                 ) : (
                   invoices.map(inv => (
@@ -305,7 +316,7 @@ export default function DashboardPage() {
                         </span>
                         {inv.due_date && (
                           <span className={`font-mono text-[10px] ${inv.status === "overdue" ? "text-red-400" : "text-text-muted"}`}>
-                            Due: {fmtDate(inv.due_date)}
+                            {t("dashboard.due")} {fmtDate(inv.due_date)}
                           </span>
                         )}
                       </div>
@@ -326,12 +337,12 @@ export default function DashboardPage() {
                         )}
                         {(inv.status === "sent" || inv.status === "overdue") && (
                           <Link href={`/dashboard/billing/pay/${inv.id}`}>
-                            <Button variant="filled" size="sm">Pay →</Button>
+                            <Button variant="filled" size="sm">{t("dashboard.payNow")}</Button>
                           </Link>
                         )}
                         {inv.status === "pending_review" && (
                           <Link href={`/dashboard/billing/pay/${inv.id}`}>
-                            <Button variant="outlined" size="sm">Update proof</Button>
+                            <Button variant="outlined" size="sm">{t("dashboard.updateProof")}</Button>
                           </Link>
                         )}
                       </div>
@@ -340,7 +351,7 @@ export default function DashboardPage() {
                 )}
                 <Link href="/dashboard/billing"
                   className="font-mono text-[10px] text-text-muted hover:text-cyan-primary tracking-widest uppercase transition-colors self-start mt-1">
-                  View all invoices →
+                  {t("dashboard.viewAllInvoices")}
                 </Link>
               </div>
             )}
@@ -350,8 +361,8 @@ export default function DashboardPage() {
               <div className="flex flex-col gap-3">
                 {assignments.length === 0 ? (
                   <EmptyState
-                    msg="No active solutions."
-                    hint="Contact your InAI account manager to get started."
+                    msg={t("dashboard.noSolutions")}
+                    hint={t("dashboard.noSolutionsHint")}
                   />
                 ) : (
                   assignments.map(a => {
@@ -361,7 +372,7 @@ export default function DashboardPage() {
                         <div className="flex-1 flex flex-col gap-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-body text-sm text-text-primary font-medium">
-                              {sol?.title_en ?? "Solution"}
+                              {sol?.title_en ?? t("common.name")}
                             </span>
                             {sol?.category && (
                               <span className="font-mono text-[8px] text-text-muted border border-bg-border px-1.5 py-0.5 tracking-widest uppercase">
@@ -370,8 +381,8 @@ export default function DashboardPage() {
                             )}
                           </div>
                           <span className="font-mono text-[10px] text-text-muted">
-                            Started {fmtDate(a.start_date)}
-                            {a.next_billing_date && ` · Next billing ${fmtDate(a.next_billing_date)}`}
+                            {t("dashboard.started")} {fmtDate(a.start_date)}
+                            {a.next_billing_date && ` · ${t("dashboard.nextBillingLabel")} ${fmtDate(a.next_billing_date)}`}
                           </span>
                         </div>
 
@@ -427,9 +438,13 @@ function SummaryCard({
 }
 
 function ProjectCard({ project }: { project: Project }) {
-  const stageIdx   = PROJECT_STAGES.findIndex(s => s.key === project.stage);
-  const stageColor = STAGE_COLOR[project.stage] ?? "#555";
+  const t          = useT();
+  const stageColor = STAGE_COLORS[project.stage] ?? "#555";
+  const stageKeys  = ["development", "testing", "client_review", "live", "maintenance"];
+  const stageIdx   = stageKeys.indexOf(project.stage);
   const developer  = project.developer as { full_name?: string } | null;
+
+  const stageLabel = t(`dashboard.projectStages.${project.stage as "development" | "testing" | "client_review" | "live" | "maintenance"}`);
 
   return (
     <div className="p-5 bg-bg-card border border-bg-border">
@@ -452,11 +467,11 @@ function ProjectCard({ project }: { project: Project }) {
         <div className="flex flex-col items-end gap-1 shrink-0">
           <span className="font-mono text-[9px] border px-1.5 py-0.5 tracking-widest uppercase"
             style={{ color: stageColor, borderColor: `${stageColor}40` }}>
-            {project.stage.replace("_", " ")}
+            {stageLabel}
           </span>
           {project.deadline && (
             <span className="font-mono text-[9px] text-text-muted">
-              Due {new Date(project.deadline).toLocaleDateString("en", { month: "short", day: "numeric" })}
+              {t("dashboard.due")} {new Date(project.deadline).toLocaleDateString("en", { month: "short", day: "numeric" })}
             </span>
           )}
         </div>
@@ -464,8 +479,8 @@ function ProjectCard({ project }: { project: Project }) {
 
       {/* Progress pipeline */}
       <div className="flex items-center gap-1">
-        {PROJECT_STAGES.map((s, i) => (
-          <div key={s.key} className="flex items-center gap-1 flex-1">
+        {stageKeys.map((key, i) => (
+          <div key={key} className="flex items-center gap-1 flex-1">
             <div className="h-px flex-1 transition-all duration-500"
               style={{ background: i <= stageIdx ? stageColor : "#333" }} />
             <div className="size-2 rounded-full shrink-0 transition-all duration-500"
@@ -477,7 +492,7 @@ function ProjectCard({ project }: { project: Project }) {
       {project.stage === "client_review" && (
         <div className="mt-3">
           <Link href="/dashboard/projects">
-            <Button variant="outlined" size="sm">Review & Approve →</Button>
+            <Button variant="outlined" size="sm">{t("dashboard.reviewApprove")}</Button>
           </Link>
         </div>
       )}

@@ -23,7 +23,7 @@ interface DevTask {
   id: string;
   title: string;
   description: string | null;
-  status: "todo" | "in_progress" | "done";
+  status: "todo" | "in_progress" | "review" | "done";
   priority: "low" | "medium" | "high";
   due_date: string | null;
   assigned_by: string | null;
@@ -477,8 +477,8 @@ function DevPanel({
           ) : (
             <div className="flex flex-col divide-y divide-bg-border/50 px-4 py-2">
               {tasks.map(t => {
-                const NEXT: Record<DevTask["status"], DevTask["status"] | null> = { todo: "in_progress", in_progress: "done", done: null };
-                const NEXT_LABEL: Record<DevTask["status"], string>            = { todo: "Start",         in_progress: "Mark Done",    done: "" };
+                const NEXT: Record<DevTask["status"], DevTask["status"] | null> = { todo: "in_progress", in_progress: "review", review: "done", done: null };
+                const NEXT_LABEL: Record<DevTask["status"], string>            = { todo: "Start",         in_progress: "Send for Review", review: "Mark Done", done: "" };
                 const next = NEXT[t.status];
                 return (
                   <div key={t.id} className="py-3 flex flex-col gap-1.5">
@@ -809,13 +809,12 @@ export default function AdminDevelopersPage() {
       body: JSON.stringify({ client_id: clientId, developer_id: developerId }),
     });
     if (res.ok) {
+      const wasAssigned = clients.find(c => c.id === clientId)?.assigned_developer_id ?? null;
       setClients(prev =>
         prev.map(c => c.id === clientId ? { ...c, assigned_developer_id: developerId } : c),
       );
-      // Update assigned_count on developers
       setDevelopers(prev => prev.map(d => {
         if (developerId && d.id === developerId) return { ...d, assigned_count: d.assigned_count + 1 };
-        const wasAssigned = clients.find(c => c.id === clientId)?.assigned_developer_id;
         if (wasAssigned && d.id === wasAssigned) return { ...d, assigned_count: Math.max(0, d.assigned_count - 1) };
         return d;
       }));

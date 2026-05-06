@@ -7,15 +7,17 @@ import { TextReveal } from "@/components/animations/TextReveal";
 import { Button } from "@/components/ui/Button";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { staggerContainer, staggerItem } from "@/lib/animations";
-
-const STATS = [
-  { display: "34+", label: "AI Solutions"   },
-  { display: "120+", label: "Clients Served" },
-  { display: "6",   label: "Industries"     },
-  { display: "98%", label: "Uptime SLA"     },
-];
+import { useT } from "@/lib/i18n";
 
 export function HeroSection() {
+  const t = useT();
+
+  const STATS = [
+    { display: "34+",  label: t("hero.stats.solutions")  },
+    { display: "120+", label: t("hero.stats.clients")    },
+    { display: "6",    label: t("hero.stats.industries") },
+    { display: "98%",  label: t("hero.stats.uptime")     },
+  ];
 
   return (
     <section className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden">
@@ -40,11 +42,11 @@ export function HeroSection() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: "easeOut", delay: 0.1 }}
         >
-          <BracketLabel variant="cyan">AI Solutions Platform</BracketLabel>
+          <BracketLabel variant="cyan">{t("hero.badge")}</BracketLabel>
         </motion.div>
 
         <TextReveal
-          text="AI Solutions Built for Your Business"
+          text={t("hero.headline")}
           as="h1"
           trigger="mount"
           delay={0.3}
@@ -57,7 +59,7 @@ export function HeroSection() {
           transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1], delay: 1.1 }}
           className="font-body text-base sm:text-lg text-text-secondary max-w-xl leading-relaxed"
         >
-          Browse 34+ ready-to-deploy AI solutions. Book a call. Get built.
+          {t("hero.sub")}
         </motion.p>
 
         <motion.div
@@ -67,10 +69,10 @@ export function HeroSection() {
           className="flex flex-col sm:flex-row items-center gap-4"
         >
           <Link href="/solutions" data-track="cta_click" data-track-label="Explore Solutions — Hero">
-            <Button variant="filled" size="lg">Explore Solutions</Button>
+            <Button variant="filled" size="lg">{t("hero.cta1")}</Button>
           </Link>
           <Link href="/book-demo" data-track="cta_click" data-track-label="Book a Demo — Hero">
-            <Button variant="outlined" size="lg">Book a Demo</Button>
+            <Button variant="outlined" size="lg">{t("hero.cta2")}</Button>
           </Link>
         </motion.div>
 

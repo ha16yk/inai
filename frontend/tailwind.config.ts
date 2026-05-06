@@ -9,24 +9,24 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Backgrounds
-        "bg-base": "#080808",
-        "bg-surface": "#0f0f0f",
-        "bg-card": "#1a1a1a",
-        "bg-hover": "#252525",
-        "bg-border": "#333333",
+        // Backgrounds — CSS-variable driven (supports dark/light theme toggle)
+        "bg-base":    "var(--bg-base)",
+        "bg-surface": "var(--bg-surface)",
+        "bg-card":    "var(--bg-card)",
+        "bg-hover":   "var(--bg-hover)",
+        "bg-border":  "var(--bg-border)",
         // Primary accent — Electric Cyan
-        "cyan-glow": "#00fff0",
-        "cyan-primary": "#00d4d0",
-        "cyan-dark": "#00a8a4",
+        "cyan-glow":    "var(--cyan-glow)",
+        "cyan-primary": "var(--cyan-primary)",
+        "cyan-dark":    "var(--cyan-dark)",
         // Secondary accent — Electric Violet
-        "violet-deep": "#7c3aed",
-        "violet-mid": "#a855f7",
+        "violet-deep":  "#7c3aed",
+        "violet-mid":   "#a855f7",
         "violet-light": "#d8b4fe",
         // Text
-        "text-primary": "#ffffff",
-        "text-secondary": "#a0a0a0",
-        "text-muted": "#555555",
+        "text-primary":   "var(--text-primary)",
+        "text-secondary": "var(--text-secondary)",
+        "text-muted":     "var(--text-muted)",
       },
       fontFamily: {
         // display: loaded via @font-face or CDN in globals.css

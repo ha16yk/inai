@@ -6,6 +6,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { createNotification } from "@/lib/notifications";
+import { logActivity } from "@/lib/activity";
 
 function svc() {
   return createServerClient(
@@ -14,6 +16,8 @@ function svc() {
     { cookies: { getAll: () => [], setAll: () => {} } },
   );
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(req: NextRequest) {
   const guard = await requireAdmin();
@@ -27,7 +31,7 @@ export async function GET(req: NextRequest) {
   let query = db
     .from("invoices")
     .select(`
-      *,
+      id, client_id, assignment_id, solution_name, period_start, period_end, due_date, total_amd, status, pdf_url, payment_proof_url, created_at,
       client:profiles!client_id(id, full_name, company_name)
     `)
     .order("created_at", { ascending: false })
@@ -45,11 +49,18 @@ export async function POST(req: NextRequest) {
   const guard = await requireAdmin();
   if (guard instanceof NextResponse) return guard;
 
+  const cl = req.headers.get("content-length");
+  if (cl && parseInt(cl, 10) > 16_384) {
+    return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+  }
+
   let body: Record<string, unknown>;
   try { body = await req.json() as Record<string, unknown>; } catch { return NextResponse.json({ error: "Invalid request body" }, { status: 400 }); }
 
   const client_id = typeof body.client_id === "string" ? body.client_id : "";
-  if (!client_id) return NextResponse.json({ error: "client_id is required" }, { status: 400 });
+  if (!client_id || !UUID_RE.test(client_id)) {
+    return NextResponse.json({ error: "Valid client_id is required" }, { status: 400 });
+  }
 
   const now = new Date();
   // Treat empty strings as missing — PostgreSQL rejects "" for DATE columns
@@ -75,8 +86,8 @@ export async function POST(req: NextRequest) {
     ? body.solution_name.trim() || null
     : null;
 
-  const assignment_id = typeof body.assignment_id === "string"
-    ? body.assignment_id || null
+  const assignment_id = typeof body.assignment_id === "string" && UUID_RE.test(body.assignment_id)
+    ? body.assignment_id
     : null;
 
   const status_val = typeof body.status === "string" &&
@@ -110,5 +121,25 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  // Log + notify client about new invoice (fire-and-forget)
+  if (status_val === "sent" && data) {
+    void logActivity({
+      clientId:   client_id,
+      action:     `New invoice sent${solution_name ? ` — ${solution_name}` : ""}`,
+      entityType: "invoice",
+      entityId:   (data as { id: string }).id,
+      metadata:   { total_amd, due_date },
+    });
+    const fmtAMD = (n: number) => `${n.toLocaleString()} AMD`;
+    const fmtDate = (s: string) => new Date(s).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" });
+    void createNotification(client_id, {
+      type:    "invoice",
+      title:   "New Invoice",
+      message: `You have a new invoice of ${fmtAMD(total_amd)}${due_date ? ` due ${fmtDate(due_date)}` : ""}.`,
+      link:    "/dashboard/billing",
+    });
+  }
+
   return NextResponse.json(data, { status: 201 });
 }
