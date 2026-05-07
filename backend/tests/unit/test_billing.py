@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from api.routes.billing import PaymentProofBody
 from pydantic import ValidationError
+
+from api.routes.billing import PaymentProofBody
 
 
 class TestPaymentProofUrl:
