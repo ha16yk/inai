@@ -29,7 +29,5 @@ def get_supabase() -> Client:
             "SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and "
             "SUPABASE_SERVICE_ROLE_KEY must be set"
         )
-        raise RuntimeError(
-            msg
-        )
+        raise RuntimeError(msg)
     return create_client(url, key)

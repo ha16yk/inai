@@ -84,13 +84,20 @@ async def send_message(
         history=merged_history,
     )
 
-    insert_result = db.table("support_messages").insert([
-        {"client_id": client_id, "role": "client",  "content": body.message},
-        {"client_id": client_id, "role": "agent",   "content": response.message},
-    ]).execute()
+    insert_result = (
+        db.table("support_messages")
+        .insert(
+            [
+                {"client_id": client_id, "role": "client", "content": body.message},
+                {"client_id": client_id, "role": "agent", "content": response.message},
+            ]
+        )
+        .execute()
+    )
 
     if not insert_result.data:
         import logging
+
         logging.getLogger(__name__).warning(
             "Failed to persist support messages for client %s", client_id
         )

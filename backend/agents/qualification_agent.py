@@ -57,6 +57,7 @@ async def next_message(
     if "<score>" in assistant_text:
         import json
         import re
+
         match = re.search(r"<score>(.*?)</score>", assistant_text, re.DOTALL)
         if match:
             data = json.loads(match.group(1))

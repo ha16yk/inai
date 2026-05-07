@@ -33,6 +33,7 @@ def _decode_token(token: str) -> dict:
     except JWTError as exc:
         # Layer 16 — Log auth failures for security monitoring (non-blocking)
         import logging as _logging
+
         _logging.getLogger(__name__).warning(
             "JWT validation failed: %s (token prefix: %s…)",
             type(exc).__name__,
@@ -87,6 +88,7 @@ def require_admin(
     if role != "admin":
         # Layer 16 — Audit log: record unauthorized admin access attempts
         from api.middleware.audit_log import log_event as _log
+
         _log(
             "auth.admin_access_denied",
             actor_id=user.get("sub"),

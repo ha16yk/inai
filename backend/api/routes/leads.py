@@ -90,18 +90,24 @@ async def _run_qualification(lead_id: str, lead_name: str, lead_email: str) -> N
         if state.is_complete and state.score is not None:
             score = round(state.score)
             new_status = "qualified" if score >= 6 else "contacted"
-            db.table("leads").update({
-                "qualification_score": score,
-                "status": new_status,
-            }).eq("id", lead_id).execute()
+            db.table("leads").update(
+                {
+                    "qualification_score": score,
+                    "status": new_status,
+                }
+            ).eq("id", lead_id).execute()
             logger.info(
                 "Lead %s qualified: score=%s status=%s",
-                lead_id, score, new_status,
+                lead_id,
+                score,
+                new_status,
             )
 
             if score >= 7:
                 _subject, _html = _hot_lead_tpl(
-                    lead_name, lead_email, score,
+                    lead_name,
+                    lead_email,
+                    score,
                     lead.get("problem_description") or "",
                 )
                 await send_email(to="hello@inai.am", subject=_subject, html=_html)

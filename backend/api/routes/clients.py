@@ -26,11 +26,7 @@ async def get_profile(user: CurrentUser) -> dict:
     """Return the current user's profile."""
     db = get_supabase()
     result = (
-        db.table("profiles")
-        .select("*")
-        .eq("id", user["sub"])
-        .maybe_single()
-        .execute()
+        db.table("profiles").select("*").eq("id", user["sub"]).maybe_single().execute()
     )
     if not result.data:
         raise HTTPException(status_code=404, detail="Profile not found")
@@ -82,9 +78,7 @@ async def update_profile(body: ProfileUpdate, user: CurrentUser) -> dict:
     updates = body.model_dump(exclude_none=True)
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
-    result = (
-        db.table("profiles").update(updates).eq("id", user["sub"]).execute()
-    )
+    result = db.table("profiles").update(updates).eq("id", user["sub"]).execute()
     if not result.data:
         raise HTTPException(status_code=404, detail="Profile not found")
     return result.data[0]
@@ -94,12 +88,7 @@ async def update_profile(body: ProfileUpdate, user: CurrentUser) -> dict:
 async def list_clients(_admin: AdminUser) -> list[dict]:
     """Admin: list all client profiles."""
     db = get_supabase()
-    result = (
-        db.table("profiles")
-        .select("*")
-        .order("created_at", desc=True)
-        .execute()
-    )
+    result = db.table("profiles").select("*").order("created_at", desc=True).execute()
     return result.data
 
 
@@ -107,12 +96,7 @@ async def list_clients(_admin: AdminUser) -> list[dict]:
 async def list_leads(_admin: AdminUser) -> list[dict]:
     """Admin: list all leads."""
     db = get_supabase()
-    result = (
-        db.table("leads")
-        .select("*")
-        .order("created_at", desc=True)
-        .execute()
-    )
+    result = db.table("leads").select("*").order("created_at", desc=True).execute()
     return result.data
 
 

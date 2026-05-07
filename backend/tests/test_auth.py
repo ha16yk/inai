@@ -27,6 +27,7 @@ def _make_expired_token(payload: dict) -> str:
 
 # ─── Unit tests: _decode_token ────────────────────────────────────────────────
 
+
 class TestDecodeToken:
     def test_valid_token_returns_payload(self) -> None:
         with patch("backend.api.middleware.auth.settings") as mock_settings:
@@ -53,7 +54,9 @@ class TestDecodeToken:
             mock_settings.supabase_jwt_secret = _SECRET
             from backend.api.middleware.auth import _decode_token
 
-            token = _make_token({"sub": "user-123"}, secret="wrong-secret-padding-here!")
+            token = _make_token(
+                {"sub": "user-123"}, secret="wrong-secret-padding-here!"
+            )
             with pytest.raises(HTTPException) as exc_info:
                 _decode_token(token)
         assert exc_info.value.status_code == 401
@@ -76,9 +79,11 @@ class TestDecodeToken:
 
 # ─── Unit tests: require_admin ───────────────────────────────────────────────
 
+
 class TestRequireAdmin:
     def _call(self, user_payload: dict) -> dict:
         from backend.api.middleware.auth import require_admin
+
         return require_admin(user_payload)
 
     def test_admin_via_app_metadata(self) -> None:

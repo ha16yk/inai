@@ -85,6 +85,7 @@ async def approve_invoice(invoice_id: UUID, _admin: AdminUser) -> dict:
 
     _subject, _html = _invoice_ready_tpl(client_name, int(total), str(invoice_id))
     import asyncio as _asyncio
+
     _email_task = _asyncio.create_task(
         send_email(to=client_email, subject=_subject, html=_html)
     )
@@ -149,5 +150,3 @@ async def upload_proof(
     if not result.data:
         raise HTTPException(status_code=404, detail="Invoice not found")
     return {"status": "proof_uploaded"}
-
-

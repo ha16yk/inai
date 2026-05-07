@@ -34,6 +34,7 @@ def _seconds_until(hour: int, minute: int = 0) -> float:
     if target <= now:
         # Already past today — schedule for tomorrow
         from datetime import timedelta
+
         target = target + timedelta(days=1)
     return (target - now).total_seconds()
 
@@ -48,6 +49,7 @@ def _try_billing_lock() -> bool:
     """
     try:
         from lib.supabase import get_supabase
+
         db = get_supabase()
         result = db.rpc("pg_try_advisory_lock", {"key": _BILLING_LOCK_KEY}).execute()
     except Exception:  # noqa: BLE001
@@ -64,6 +66,7 @@ def _release_billing_lock() -> None:
     """Release the session-level advisory lock."""
     try:
         from lib.supabase import get_supabase
+
         db = get_supabase()
         db.rpc("pg_advisory_unlock", {"key": _BILLING_LOCK_KEY}).execute()
     except Exception:  # noqa: BLE001
@@ -138,9 +141,11 @@ _scheduler_tasks: list[asyncio.Task[None]] = []
 
 def start_scheduler() -> None:
     """Start all background scheduler loops as asyncio tasks."""
-    _scheduler_tasks.extend([
-        asyncio.create_task(_billing_loop(), name="scheduler:billing"),
-        asyncio.create_task(_follow_up_loop(), name="scheduler:follow_up"),
-        asyncio.create_task(_overdue_loop(), name="scheduler:overdue"),
-    ])
+    _scheduler_tasks.extend(
+        [
+            asyncio.create_task(_billing_loop(), name="scheduler:billing"),
+            asyncio.create_task(_follow_up_loop(), name="scheduler:follow_up"),
+            asyncio.create_task(_overdue_loop(), name="scheduler:overdue"),
+        ]
+    )
     logger.info("Background scheduler started (billing, follow-up, overdue)")

@@ -85,10 +85,12 @@ async def update_stage(
 
     result = (
         db.table("projects")
-        .update({
-            "stage": body.stage,
-            "stage_updated_at": datetime.now(UTC).isoformat(),
-        })
+        .update(
+            {
+                "stage": body.stage,
+                "stage_updated_at": datetime.now(UTC).isoformat(),
+            }
+        )
         .eq("id", str(project_id))
         .execute()
     )

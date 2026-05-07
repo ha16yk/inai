@@ -75,6 +75,7 @@ async def handle_message(
 
     if "<escalate>" in text:
         import re
+
         match = re.search(r"<escalate>(.*?)</escalate>", text, re.DOTALL)
         if match:
             escalation_reason = match.group(1).strip()

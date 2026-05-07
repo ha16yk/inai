@@ -33,13 +33,16 @@ logger = logging.getLogger(__name__)
 
 # ─── Backend selection ───────────────────────────────────────────────────────
 
+
 def _make_redis_backend() -> Redis | None:
     """Return an Upstash Redis client, or None if not configured."""
     try:
         from lib.config import settings
+
         if not settings.upstash_redis_url or not settings.upstash_redis_token:
             return None
         from upstash_redis import Redis
+
         return Redis(
             url=settings.upstash_redis_url,
             token=settings.upstash_redis_token,
@@ -89,6 +92,7 @@ def _prune_store() -> None:
 
 # ─── Upstash backend ─────────────────────────────────────────────────────────
 
+
 def _redis_check(key: str, limit: int, window_s: int) -> bool:
     """Sliding-window counter via Upstash Redis INCR + EXPIRE."""
     try:
@@ -112,6 +116,7 @@ def _redis_check(key: str, limit: int, window_s: int) -> bool:
 
 # ─── Unified check ───────────────────────────────────────────────────────────
 
+
 def _check(key: str, limit: int, window_s: int) -> bool:
     if _redis:
         return _redis_check(key, limit, window_s)
@@ -119,6 +124,7 @@ def _check(key: str, limit: int, window_s: int) -> bool:
 
 
 # ─── Key helpers ─────────────────────────────────────────────────────────────
+
 
 def _get_client_key(request: Request) -> str:
     user: dict = getattr(request.state, "user", {})
@@ -136,6 +142,7 @@ def _get_ip(request: Request) -> str:
 
 # ─── Dependency factories ────────────────────────────────────────────────────
 
+
 def rate_limit(
     limit: int,
     window_s: int,
@@ -152,6 +159,7 @@ def rate_limit(
             _rl: None = Depends(rate_limit(10, 60)),
         ): ...
     """
+
     async def _dependency(request: Request) -> None:
         key_func = key_fn or _get_client_key
         key = f"rl:{request.url.path}:{key_func(request)}"
@@ -161,6 +169,7 @@ def rate_limit(
                 detail=f"Rate limit exceeded. Max {limit} requests per {window_s}s.",
                 headers={"Retry-After": str(window_s)},
             )
+
     return _dependency
 
 
@@ -171,7 +180,7 @@ def ip_rate_limit(limit: int, window_s: int) -> Callable[[Request], Awaitable[No
 
 # ─── Pre-built limits ────────────────────────────────────────────────────────
 
-chat_limit    = rate_limit(10,   60)      # 10 msg/min per user
-match_limit   = rate_limit(5,    60)      # 5 matches/min per user
-billing_limit = rate_limit(20, 3600)      # 20 billing ops/hr per user
+chat_limit = rate_limit(10, 60)  # 10 msg/min per user
+match_limit = rate_limit(5, 60)  # 5 matches/min per user
+billing_limit = rate_limit(20, 3600)  # 20 billing ops/hr per user
 public_ip_limit = ip_rate_limit(120, 60)  # 120 req/min per IP

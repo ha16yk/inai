@@ -84,9 +84,7 @@ async def list_solutions(
 
     if params.q:
         safe_q = _sanitize_search(params.q)
-        query = query.or_(
-            f"title_en.ilike.%{safe_q}%,short_desc_en.ilike.%{safe_q}%"
-        )
+        query = query.or_(f"title_en.ilike.%{safe_q}%,short_desc_en.ilike.%{safe_q}%")
 
     result = query.execute()
 

@@ -17,6 +17,7 @@ import pytest
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_anthropic_response(text: str) -> SimpleNamespace:
     """Build a minimal object that looks like anthropic.types.Message."""
     content_block = SimpleNamespace(text=text)
@@ -26,6 +27,7 @@ def _make_anthropic_response(text: str) -> SimpleNamespace:
 # ---------------------------------------------------------------------------
 # qualification_agent
 # ---------------------------------------------------------------------------
+
 
 class TestQualificationAgent:
     """Tests for backend.agents.qualification_agent.next_message."""
@@ -114,13 +116,16 @@ class TestQualificationAgent:
 # support_agent
 # ---------------------------------------------------------------------------
 
+
 class TestSupportAgent:
     """Tests for backend.agents.support_agent.handle_message."""
 
     def _patch_supabase_no_projects(self):
         """Return a mock Supabase client with no active projects."""
         mock_db = MagicMock()
-        mock_db.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value = MagicMock(data=[])
+        mock_db.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value = MagicMock(
+            data=[]
+        )
         return mock_db
 
     @pytest.mark.asyncio
@@ -183,7 +188,9 @@ class TestSupportAgent:
         mock_db.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value = MagicMock(
             data=[{"solution_name": "Invoice Bot", "stage": "in_progress"}]
         )
-        mock_response = _make_anthropic_response("Your Invoice Bot project is in progress.")
+        mock_response = _make_anthropic_response(
+            "Your Invoice Bot project is in progress."
+        )
 
         with (
             patch("backend.agents.support_agent.get_supabase", return_value=mock_db),
@@ -204,6 +211,7 @@ class TestSupportAgent:
 # ---------------------------------------------------------------------------
 # matcher_agent
 # ---------------------------------------------------------------------------
+
 
 class TestMatcherAgent:
     """Tests for backend.agents.matcher_agent.match_solutions."""
@@ -254,7 +262,9 @@ class TestMatcherAgent:
             instance.messages = MagicMock()
             instance.messages.create = AsyncMock(return_value=mock_response)
 
-            result = await match_solutions("We spend 20 hours a month on manual invoicing.")
+            result = await match_solutions(
+                "We spend 20 hours a month on manual invoicing."
+            )
 
         assert isinstance(result, MatchResponse)
         assert len(result.matches) == 3

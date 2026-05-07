@@ -46,6 +46,7 @@ from lib.config import settings
 
 # ─── Layer 27: Rate limit store cleanup ──────────────────────────────────────
 
+
 async def _prune_rate_limits() -> None:
     """Periodically remove stale entries from the rate-limit store."""
     while True:
@@ -58,6 +59,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Application startup/shutdown lifecycle."""
     _bg_task = asyncio.create_task(_prune_rate_limits())
     from scheduler import start_scheduler
+
     start_scheduler()
     yield
     _bg_task.cancel()
@@ -96,6 +98,7 @@ app.add_middleware(
 # ─── Layer 18: Request body size limit ──────────────────────────────────────
 _MAX_BODY_SIZE = 1 * 1024 * 1024  # 1 MB default limit
 
+
 @app.middleware("http")
 async def limit_request_body(
     request: Request,
@@ -111,6 +114,7 @@ async def limit_request_body(
         try:
             if int(content_length) > _MAX_BODY_SIZE:
                 from fastapi.responses import JSONResponse
+
                 return JSONResponse(
                     status_code=413,
                     content={"detail": "Request body too large (max 1 MB)"},
@@ -122,9 +126,7 @@ async def limit_request_body(
 
 # ─── Layer 5: Admin IP whitelist ─────────────────────────────────────────────
 _ADMIN_IPS: frozenset[str] = frozenset(
-    ip.strip()
-    for ip in settings.admin_ip_whitelist.split(",")
-    if ip.strip()
+    ip.strip() for ip in settings.admin_ip_whitelist.split(",") if ip.strip()
 )
 
 
@@ -157,6 +159,7 @@ async def enforce_admin_ip_whitelist(
         client_ip = _client_ip(request)
         if client_ip not in _ADMIN_IPS:
             from fastapi.responses import JSONResponse
+
             return JSONResponse(
                 status_code=403,
                 content={"detail": "Forbidden"},
@@ -165,6 +168,7 @@ async def enforce_admin_ip_whitelist(
 
 
 # ─── Error reporting: forward 500s to admin error log ────────────────────────
+
 
 @app.middleware("http")
 async def report_errors_to_admin(
@@ -178,6 +182,7 @@ async def report_errors_to_admin(
         # Report to admin panel (fire-and-forget)
         try:
             import httpx as _httpx
+
             _app_url = settings.app_url.rstrip("/")
             async with _httpx.AsyncClient() as _client:
                 await _client.post(

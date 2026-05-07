@@ -44,6 +44,7 @@ class TestRateLimit:
     def setup_method(self) -> None:
         # Clear store between tests
         from backend.api.middleware.rate_limit import _store
+
         _store.clear()
 
     def test_allows_requests_within_limit(self) -> None:

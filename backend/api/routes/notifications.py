@@ -45,7 +45,7 @@ async def mark_read(notification_id: UUID, user: CurrentUser) -> dict:
 async def mark_all_read(user: CurrentUser) -> dict:
     """Mark all notifications as read for the current user."""
     db = get_supabase()
-    db.table("notifications").update({"is_read": True}).eq(
-        "user_id", user["sub"]
-    ).eq("is_read", False).execute()
+    db.table("notifications").update({"is_read": True}).eq("user_id", user["sub"]).eq(
+        "is_read", False
+    ).execute()
     return {"ok": True}

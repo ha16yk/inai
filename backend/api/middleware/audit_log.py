@@ -27,14 +27,16 @@ def log_event(  # noqa: PLR0913
         from lib.supabase import get_supabase
 
         db = get_supabase()
-        db.table("security_audit_log").insert({
-            "event_type": event_type,
-            "actor_id": actor_id,
-            "actor_ip": actor_ip,
-            "target_type": target_type,
-            "target_id": target_id,
-            "detail": detail or {},
-        }).execute()
+        db.table("security_audit_log").insert(
+            {
+                "event_type": event_type,
+                "actor_id": actor_id,
+                "actor_ip": actor_ip,
+                "target_type": target_type,
+                "target_id": target_id,
+                "detail": detail or {},
+            }
+        ).execute()
     except Exception:
         # Audit log failure must never break the primary request
         logger.exception("Failed to write audit log event: %s", event_type)
