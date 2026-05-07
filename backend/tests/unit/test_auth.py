@@ -30,9 +30,9 @@ def _make_expired_token(payload: dict) -> str:
 
 class TestDecodeToken:
     def test_valid_token_returns_payload(self) -> None:
-        with patch("backend.api.middleware.auth.settings") as mock_settings:
+        with patch("api.middleware.auth.settings") as mock_settings:
             mock_settings.supabase_jwt_secret = _SECRET
-            from backend.api.middleware.auth import _decode_token
+            from api.middleware.auth import _decode_token
 
             token = _make_token({"sub": "user-123", "role": "client"})
             payload = _decode_token(token)
@@ -40,9 +40,9 @@ class TestDecodeToken:
         assert payload["sub"] == "user-123"
 
     def test_expired_token_raises_401(self) -> None:
-        with patch("backend.api.middleware.auth.settings") as mock_settings:
+        with patch("api.middleware.auth.settings") as mock_settings:
             mock_settings.supabase_jwt_secret = _SECRET
-            from backend.api.middleware.auth import _decode_token
+            from api.middleware.auth import _decode_token
 
             token = _make_expired_token({"sub": "user-123"})
             with pytest.raises(HTTPException) as exc_info:
@@ -50,9 +50,9 @@ class TestDecodeToken:
         assert exc_info.value.status_code == 401
 
     def test_wrong_secret_raises_401(self) -> None:
-        with patch("backend.api.middleware.auth.settings") as mock_settings:
+        with patch("api.middleware.auth.settings") as mock_settings:
             mock_settings.supabase_jwt_secret = _SECRET
-            from backend.api.middleware.auth import _decode_token
+            from api.middleware.auth import _decode_token
 
             token = _make_token(
                 {"sub": "user-123"}, secret="wrong-secret-padding-here!"
@@ -63,9 +63,9 @@ class TestDecodeToken:
 
     def test_missing_audience_raises_401(self) -> None:
         """Token without aud=authenticated must be rejected."""
-        with patch("backend.api.middleware.auth.settings") as mock_settings:
+        with patch("api.middleware.auth.settings") as mock_settings:
             mock_settings.supabase_jwt_secret = _SECRET
-            from backend.api.middleware.auth import _decode_token
+            from api.middleware.auth import _decode_token
 
             token = jwt.encode(
                 {"sub": "user-123", "exp": int(time.time()) + 3600},
@@ -82,7 +82,7 @@ class TestDecodeToken:
 
 class TestRequireAdmin:
     def _call(self, user_payload: dict) -> dict:
-        from backend.api.middleware.auth import require_admin
+        from api.middleware.auth import require_admin
 
         return require_admin(user_payload)
 

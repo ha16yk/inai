@@ -30,12 +30,12 @@ def _make_anthropic_response(text: str) -> SimpleNamespace:
 
 
 class TestQualificationAgent:
-    """Tests for backend.agents.qualification_agent.next_message."""
+    """Tests for agents.qualification_agent.next_message."""
 
     @pytest.mark.asyncio
     async def test_mid_conversation_no_score(self) -> None:
         """A mid-conversation reply without a <score> block leaves state incomplete."""
-        from backend.agents.qualification_agent import QualificationState, next_message
+        from agents.qualification_agent import QualificationState, next_message
 
         reply = "Great! What industry is your business in?"
         mock_response = _make_anthropic_response(reply)
@@ -55,7 +55,7 @@ class TestQualificationAgent:
     @pytest.mark.asyncio
     async def test_final_turn_extracts_score(self) -> None:
         """After 6 answers the agent embeds a <score> block; state becomes complete."""
-        from backend.agents.qualification_agent import QualificationState, next_message
+        from agents.qualification_agent import QualificationState, next_message
 
         score_payload = '{"score": 8.0, "summary": "High-value lead ready to proceed."}'
         reply = f"Thank you for sharing! <score>{score_payload}</score>"
@@ -75,7 +75,7 @@ class TestQualificationAgent:
     @pytest.mark.asyncio
     async def test_messages_accumulate(self) -> None:
         """Each call appends both user and assistant turns to state.messages."""
-        from backend.agents.qualification_agent import QualificationState, next_message
+        from agents.qualification_agent import QualificationState, next_message
 
         mock_response = _make_anthropic_response("What industry are you in?")
 
@@ -94,7 +94,7 @@ class TestQualificationAgent:
     @pytest.mark.asyncio
     async def test_low_score_persists(self) -> None:
         """Score below threshold is still stored correctly."""
-        from backend.agents.qualification_agent import QualificationState, next_message
+        from agents.qualification_agent import QualificationState, next_message
 
         score_payload = '{"score": 2.5, "summary": "Not ready."}'
         reply = f"I see. <score>{score_payload}</score>"
@@ -118,7 +118,7 @@ class TestQualificationAgent:
 
 
 class TestSupportAgent:
-    """Tests for backend.agents.support_agent.handle_message."""
+    """Tests for agents.support_agent.handle_message."""
 
     def _patch_supabase_no_projects(self):
         """Return a mock Supabase client with no active projects."""
@@ -131,7 +131,7 @@ class TestSupportAgent:
     @pytest.mark.asyncio
     async def test_normal_reply(self) -> None:
         """Non-escalation message returns response without escalation flag."""
-        from backend.agents.support_agent import handle_message
+        from agents.support_agent import handle_message
 
         mock_db = self._patch_supabase_no_projects()
         mock_response = _make_anthropic_response(
@@ -140,7 +140,7 @@ class TestSupportAgent:
         )
 
         with (
-            patch("backend.agents.support_agent.get_supabase", return_value=mock_db),
+            patch("agents.support_agent.get_supabase", return_value=mock_db),
             patch("anthropic.AsyncAnthropic") as MockClient,
         ):
             instance = MockClient.return_value
@@ -156,7 +156,7 @@ class TestSupportAgent:
     @pytest.mark.asyncio
     async def test_escalation_extracted(self) -> None:
         """<escalate> tag is stripped from message text and sets escalation fields."""
-        from backend.agents.support_agent import handle_message
+        from agents.support_agent import handle_message
 
         mock_db = self._patch_supabase_no_projects()
         raw = (
@@ -166,7 +166,7 @@ class TestSupportAgent:
         mock_response = _make_anthropic_response(raw)
 
         with (
-            patch("backend.agents.support_agent.get_supabase", return_value=mock_db),
+            patch("agents.support_agent.get_supabase", return_value=mock_db),
             patch("anthropic.AsyncAnthropic") as MockClient,
         ):
             instance = MockClient.return_value
@@ -182,7 +182,7 @@ class TestSupportAgent:
     @pytest.mark.asyncio
     async def test_project_context_injected(self) -> None:
         """If client has active projects, the system prompt is extended with them."""
-        from backend.agents.support_agent import handle_message
+        from agents.support_agent import handle_message
 
         mock_db = MagicMock()
         mock_db.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value = MagicMock(
@@ -193,7 +193,7 @@ class TestSupportAgent:
         )
 
         with (
-            patch("backend.agents.support_agent.get_supabase", return_value=mock_db),
+            patch("agents.support_agent.get_supabase", return_value=mock_db),
             patch("anthropic.AsyncAnthropic") as MockClient,
         ):
             instance = MockClient.return_value
@@ -214,7 +214,7 @@ class TestSupportAgent:
 
 
 class TestMatcherAgent:
-    """Tests for backend.agents.matcher_agent.match_solutions."""
+    """Tests for agents.matcher_agent.match_solutions."""
 
     _CATALOG: ClassVar[list[dict]] = [
         {
@@ -246,7 +246,7 @@ class TestMatcherAgent:
     @pytest.mark.asyncio
     async def test_returns_match_response(self) -> None:
         """Valid JSON from Claude is parsed into a MatchResponse object."""
-        from backend.agents.matcher_agent import MatchResponse, match_solutions
+        from agents.matcher_agent import MatchResponse, match_solutions
 
         mock_db = MagicMock()
         mock_db.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
@@ -255,7 +255,7 @@ class TestMatcherAgent:
         mock_response = _make_anthropic_response(self._VALID_JSON)
 
         with (
-            patch("backend.agents.matcher_agent.get_supabase", return_value=mock_db),
+            patch("agents.matcher_agent.get_supabase", return_value=mock_db),
             patch("anthropic.AsyncAnthropic") as MockClient,
         ):
             instance = MockClient.return_value
@@ -274,7 +274,7 @@ class TestMatcherAgent:
     @pytest.mark.asyncio
     async def test_summary_present(self) -> None:
         """MatchResponse.summary is populated from Claude's JSON."""
-        from backend.agents.matcher_agent import match_solutions
+        from agents.matcher_agent import match_solutions
 
         mock_db = MagicMock()
         mock_db.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
@@ -283,7 +283,7 @@ class TestMatcherAgent:
         mock_response = _make_anthropic_response(self._VALID_JSON)
 
         with (
-            patch("backend.agents.matcher_agent.get_supabase", return_value=mock_db),
+            patch("agents.matcher_agent.get_supabase", return_value=mock_db),
             patch("anthropic.AsyncAnthropic") as MockClient,
         ):
             instance = MockClient.return_value
@@ -297,7 +297,7 @@ class TestMatcherAgent:
     @pytest.mark.asyncio
     async def test_catalog_passed_to_claude(self) -> None:
         """Solution catalog fetched from DB is included in the Claude prompt."""
-        from backend.agents.matcher_agent import match_solutions
+        from agents.matcher_agent import match_solutions
 
         mock_db = MagicMock()
         mock_db.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
@@ -306,7 +306,7 @@ class TestMatcherAgent:
         mock_response = _make_anthropic_response(self._VALID_JSON)
 
         with (
-            patch("backend.agents.matcher_agent.get_supabase", return_value=mock_db),
+            patch("agents.matcher_agent.get_supabase", return_value=mock_db),
             patch("anthropic.AsyncAnthropic") as MockClient,
         ):
             instance = MockClient.return_value
@@ -325,7 +325,7 @@ class TestMatcherAgent:
         """If Claude returns non-JSON, a ValidationError or JSONDecodeError is raised."""
         import json
 
-        from backend.agents.matcher_agent import match_solutions
+        from agents.matcher_agent import match_solutions
 
         mock_db = MagicMock()
         mock_db.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
@@ -334,7 +334,7 @@ class TestMatcherAgent:
         mock_response = _make_anthropic_response("Sorry, I can't help with that.")
 
         with (
-            patch("backend.agents.matcher_agent.get_supabase", return_value=mock_db),
+            patch("agents.matcher_agent.get_supabase", return_value=mock_db),
             patch("anthropic.AsyncAnthropic") as MockClient,
         ):
             instance = MockClient.return_value

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from backend.api.routes.admin import TaskCreate
-from backend.api.routes.clients import ProfileUpdate
-from backend.api.routes.projects import ApprovalBody, StageUpdate
+from api.routes.admin import TaskCreate
+from api.routes.clients import ProfileUpdate
+from api.routes.projects import ApprovalBody, StageUpdate
 from pydantic import ValidationError
 
 

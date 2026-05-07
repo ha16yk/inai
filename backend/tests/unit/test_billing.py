@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from backend.api.routes.billing import PaymentProofBody
+from api.routes.billing import PaymentProofBody
 from pydantic import ValidationError
 
 
@@ -43,18 +43,18 @@ class TestRateLimit:
 
     def setup_method(self) -> None:
         # Clear store between tests
-        from backend.api.middleware.rate_limit import _store
+        from api.middleware.rate_limit import _store
 
         _store.clear()
 
     def test_allows_requests_within_limit(self) -> None:
-        from backend.api.middleware.rate_limit import _check
+        from api.middleware.rate_limit import _check
 
         for _ in range(5):
             assert _check("test-key", limit=5, window_s=60) is True
 
     def test_blocks_after_limit_exceeded(self) -> None:
-        from backend.api.middleware.rate_limit import _check
+        from api.middleware.rate_limit import _check
 
         for _ in range(10):
             _check("key2", limit=10, window_s=60)
@@ -62,7 +62,7 @@ class TestRateLimit:
         assert _check("key2", limit=10, window_s=60) is False
 
     def test_different_keys_are_independent(self) -> None:
-        from backend.api.middleware.rate_limit import _check
+        from api.middleware.rate_limit import _check
 
         for _ in range(10):
             _check("key-a", limit=10, window_s=60)
@@ -73,7 +73,7 @@ class TestRateLimit:
     def test_window_reset_allows_new_requests(self) -> None:
         import time
 
-        from backend.api.middleware.rate_limit import _check, _store
+        from api.middleware.rate_limit import _check, _store
 
         # Manually insert an expired record
         _store["key-c"] = (10, time.monotonic() - 120)  # expired 2 min ago
