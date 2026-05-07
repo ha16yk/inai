@@ -73,7 +73,12 @@ jobs:
         run: npx playwright install --with-deps
         working-directory: frontend
       - name: Run E2E tests
-        run: npx playwright test
+        run: |
+          if [ -n "$(find e2e -name '*.spec.ts' -o -name '*.test.ts' 2>/dev/null)" ]; then
+            npx playwright test
+          else
+            echo "No E2E tests found, skipping"
+          fi
         working-directory: frontend
         env:
           PLAYWRIGHT_BASE_URL: ${{ vars.STAGING_URL }}
