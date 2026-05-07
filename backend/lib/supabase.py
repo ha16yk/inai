@@ -25,8 +25,11 @@ def get_supabase() -> Client:
     )
     key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
     if not url or not key:
-        raise RuntimeError(
+        msg = (
             "SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and "
             "SUPABASE_SERVICE_ROLE_KEY must be set"
+        )
+        raise RuntimeError(
+            msg
         )
     return create_client(url, key)

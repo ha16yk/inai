@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Annotated
 
+from fastapi import APIRouter, Depends, HTTPException, Query
+
 from lib.supabase import get_supabase
 from models.solution import (
     Category,
@@ -12,7 +14,6 @@ from models.solution import (
     SolutionListItem,
     SolutionListResponse,
 )
-from fastapi import APIRouter, Depends, HTTPException, Query
 
 if TYPE_CHECKING:
     from supabase import Client

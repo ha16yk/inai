@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 
 import anthropic
+from pydantic import BaseModel
+
 from lib.config import settings
 from lib.supabase import get_supabase
-from pydantic import BaseModel
 
 
 class MatchResult(BaseModel):

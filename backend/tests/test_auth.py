@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import time
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from fastapi import HTTPException
-from fastapi.security import HTTPAuthorizationCredentials
-from fastapi.testclient import TestClient
 from jose import jwt
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────

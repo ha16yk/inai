@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
-from agents.matcher_agent import MatchResponse, match_solutions
-from api.middleware.auth import CurrentUser
-from api.middleware.rate_limit import match_limit
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
+
+from agents.matcher_agent import MatchResponse, match_solutions
+from api.middleware.rate_limit import match_limit
+
+if TYPE_CHECKING:
+    from api.middleware.auth import CurrentUser
 
 router = APIRouter(prefix="/match-solutions", tags=["matcher"])
 

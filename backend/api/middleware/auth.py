@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from lib.config import settings
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
+
+from lib.config import settings
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -85,7 +86,7 @@ def require_admin(
 
     if role != "admin":
         # Layer 16 — Audit log: record unauthorized admin access attempts
-        from api.middleware.audit_log import log_event as _log  # noqa: PLC0415
+        from api.middleware.audit_log import log_event as _log
         _log(
             "auth.admin_access_denied",
             actor_id=user.get("sub"),

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import anthropic
-from lib.config import settings
 from pydantic import BaseModel
+
+from lib.config import settings
 
 
 class QualificationState(BaseModel):

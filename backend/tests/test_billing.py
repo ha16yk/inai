@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from pydantic import ValidationError
-
 from backend.api.routes.billing import PaymentProofBody
+from pydantic import ValidationError
 
 
 class TestPaymentProofUrl:
@@ -72,7 +71,8 @@ class TestRateLimit:
 
     def test_window_reset_allows_new_requests(self) -> None:
         import time
-        from backend.api.middleware.rate_limit import _store, _check
+
+        from backend.api.middleware.rate_limit import _check, _store
 
         # Manually insert an expired record
         _store["key-c"] = (10, time.monotonic() - 120)  # expired 2 min ago

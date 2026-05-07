@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import pytest
-from pydantic import ValidationError
-
-from backend.api.routes.admin import TaskCreate, TaskUpdate
+from backend.api.routes.admin import TaskCreate
 from backend.api.routes.clients import ProfileUpdate
 from backend.api.routes.projects import ApprovalBody, StageUpdate
+from pydantic import ValidationError
 
 
 class TestTaskCreate:

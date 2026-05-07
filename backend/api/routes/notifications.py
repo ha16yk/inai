@@ -1,11 +1,17 @@
 """Notifications routes."""
 
 from __future__ import annotations
-from uuid import UUID
 
-from api.middleware.auth import CurrentUser
-from lib.supabase import get_supabase
+from typing import TYPE_CHECKING
+
 from fastapi import APIRouter
+
+from lib.supabase import get_supabase
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from api.middleware.auth import CurrentUser
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 

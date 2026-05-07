@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+from pydantic import BaseModel
+
 from agents import (
     billing_agent,
     matcher_agent,
@@ -12,7 +14,6 @@ from agents import (
     sales_agent,
     support_agent,
 )
-from pydantic import BaseModel
 
 
 class EventType(StrEnum):
