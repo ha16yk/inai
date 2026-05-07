@@ -23,13 +23,17 @@ def _decode_token(token: str) -> dict:
     purposes (service roles, anon keys) are rejected.
     """
     try:
-        return jwt.decode(
+        payload = jwt.decode(
             token,
             settings.supabase_jwt_secret,
             algorithms=["HS256"],
             audience=_SUPABASE_AUDIENCE,
             options={"verify_aud": True},
         )
+        # python-jose silently accepts tokens with no aud claim; enforce explicitly
+        if payload.get("aud") != _SUPABASE_AUDIENCE:
+            _msg = "Missing or invalid audience"
+            raise JWTError(_msg)  # noqa: TRY301
     except JWTError as exc:
         # Layer 16 — Log auth failures for security monitoring (non-blocking)
         import logging as _logging
@@ -44,6 +48,8 @@ def _decode_token(token: str) -> dict:
             detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
+    else:
+        return payload
 
 
 def get_current_user(
