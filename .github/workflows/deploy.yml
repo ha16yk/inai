@@ -5,6 +5,9 @@ on:
     branches:
       - main
 
+env:
+  VERCEL_ORG_ID: team_vQuOb0P6g1BXbMbCCgMTiaLE
+
 jobs:
   deploy-frontend:
     name: Deploy Frontend (Vercel)
@@ -12,6 +15,8 @@ jobs:
     defaults:
       run:
         working-directory: frontend
+    env:
+      VERCEL_PROJECT_ID: prj_dlTN8oskTdU9eDMnkhndbl1fwovc
     steps:
       - uses: actions/checkout@v4
 
@@ -46,6 +51,8 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      VERCEL_PROJECT_ID: prj_E0NRiAE0nsF8mcl9o9Buf6XMBd0k
     steps:
       - uses: actions/checkout@v4
 
