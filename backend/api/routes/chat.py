@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, field_validator
 
 from agents.support_agent import SupportResponse, handle_message
-from api.middleware.auth import CurrentUser
 from api.middleware.rate_limit import chat_limit
 from lib.supabase import get_supabase
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, field_validator
+
+if TYPE_CHECKING:
+    from api.middleware.auth import CurrentUser
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -26,16 +29,20 @@ class ChatRequest(BaseModel):
     @field_validator("message")
     @classmethod
     def validate_message(cls, v: str) -> str:
+        """Strip and length-check the message field."""
         v = v.strip()
         if not v:
-            raise ValueError("message cannot be empty")
+            msg = "message cannot be empty"
+            raise ValueError(msg)
         if len(v) > _MAX_MESSAGE_LEN:
-            raise ValueError(f"message exceeds {_MAX_MESSAGE_LEN} characters")
+            msg = f"message exceeds {_MAX_MESSAGE_LEN} characters"
+            raise ValueError(msg)
         return v
 
     @field_validator("history")
     @classmethod
     def validate_history(cls, v: list[dict]) -> list[dict]:
+        """Cap history length to prevent prompt-injection via oversized payloads."""
         # Cap history to avoid prompt injection via huge history payloads
         return v[-_MAX_HISTORY_ITEMS:] if len(v) > _MAX_HISTORY_ITEMS else v
 
@@ -61,7 +68,10 @@ async def send_message(
         .execute()
     )
     db_history = [
-        {"role": "user" if m["role"] == "client" else "assistant", "content": m["content"]}
+        {
+            "role": "user" if m["role"] == "client" else "assistant",
+            "content": m["content"],
+        }
         for m in reversed(history_result.data or [])
     ]
 

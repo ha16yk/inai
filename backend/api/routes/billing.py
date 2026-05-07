@@ -4,17 +4,21 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 from urllib.parse import urlparse
-from uuid import UUID
 
-from api.middleware.auth import AdminUser, CurrentUser
-from api.middleware.rate_limit import billing_limit
-from lib.supabase import get_supabase
-from services.resend_email import send_email
-from services.email_templates import invoice_ready as _invoice_ready_tpl
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
+
+from api.middleware.rate_limit import billing_limit
+from lib.supabase import get_supabase
+from services.email_templates import invoice_ready as _invoice_ready_tpl
+from services.resend_email import send_email
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from api.middleware.auth import AdminUser, CurrentUser
 
 _UUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -76,12 +80,15 @@ async def approve_invoice(invoice_id: UUID, _admin: AdminUser) -> dict:
     try:
         auth_response = db.auth.admin.get_user_by_id(str(invoice.get("client_id", "")))
         client_email = auth_response.user.email or "" if auth_response.user else ""
-    except Exception:
+    except Exception:  # noqa: BLE001
         logger.warning("Could not fetch client email for invoice %s", invoice_id)
 
     _subject, _html = _invoice_ready_tpl(client_name, int(total), str(invoice_id))
     import asyncio as _asyncio
-    _asyncio.create_task(send_email(to=client_email, subject=_subject, html=_html))
+    _email_task = _asyncio.create_task(
+        send_email(to=client_email, subject=_subject, html=_html)
+    )
+    del _email_task
 
     return {"status": "sent"}
 
@@ -94,22 +101,29 @@ class PaymentProofBody(BaseModel):
     @field_validator("proof_url")
     @classmethod
     def validate_proof_url(cls, v: str) -> str:
-        """Layer 10 — Validate that proof_url is a safe HTTPS URL from Supabase Storage."""
+        """Layer 10 — Validate that proof_url is a safe HTTPS URL from Supabase Storage.
+
+        Ensures the URL uses HTTPS and is hosted on Supabase Storage.
+        """
         try:
             parsed = urlparse(v)
         except Exception as exc:
-            raise ValueError("Invalid URL format") from exc
+            msg = "Invalid URL format"
+            raise ValueError(msg) from exc
 
         if parsed.scheme not in _ALLOWED_PROOF_SCHEMES:
-            raise ValueError("proof_url must use HTTPS")
+            msg = "proof_url must use HTTPS"
+            raise ValueError(msg)
 
         hostname = parsed.hostname or ""
         if not hostname.endswith(_SUPABASE_HOST_SUFFIX):
-            raise ValueError("proof_url must be a Supabase Storage URL")
+            msg = "proof_url must be a Supabase Storage URL"
+            raise ValueError(msg)
 
         # Prevent SSRF via path traversal
         if ".." in parsed.path:
-            raise ValueError("Invalid URL path")
+            msg = "Invalid URL path"
+            raise ValueError(msg)
 
         return v
 

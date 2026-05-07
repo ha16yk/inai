@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Literal
-from uuid import UUID
+from typing import TYPE_CHECKING, Literal
 
-from agents.project_manager import notify_stage_change
-from api.middleware.auth import AdminUser, CurrentUser
-from lib.supabase import get_supabase
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from agents.project_manager import notify_stage_change
+from lib.supabase import get_supabase
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from api.middleware.auth import AdminUser, CurrentUser
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -81,7 +85,10 @@ async def update_stage(
 
     result = (
         db.table("projects")
-        .update({"stage": body.stage, "stage_updated_at": datetime.now(UTC).isoformat()})
+        .update({
+            "stage": body.stage,
+            "stage_updated_at": datetime.now(UTC).isoformat(),
+        })
         .eq("id", str(project_id))
         .execute()
     )
@@ -110,6 +117,7 @@ class ApprovalBody(BaseModel):
     @field_validator("feedback", mode="before")
     @classmethod
     def strip_feedback(cls, v: str | None) -> str | None:
+        """Strip leading/trailing whitespace from feedback."""
         return v.strip() if isinstance(v, str) else v
 
 

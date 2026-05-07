@@ -8,6 +8,7 @@ agents fetch context data.
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import ClassVar
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -16,7 +17,7 @@ import pytest
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _make_anthropic_response(text: str):
+def _make_anthropic_response(text: str) -> SimpleNamespace:
     """Build a minimal object that looks like anthropic.types.Message."""
     content_block = SimpleNamespace(text=text)
     return SimpleNamespace(content=[content_block])
@@ -30,7 +31,7 @@ class TestQualificationAgent:
     """Tests for backend.agents.qualification_agent.next_message."""
 
     @pytest.mark.asyncio
-    async def test_mid_conversation_no_score(self):
+    async def test_mid_conversation_no_score(self) -> None:
         """A mid-conversation reply without a <score> block leaves state incomplete."""
         from backend.agents.qualification_agent import QualificationState, next_message
 
@@ -50,7 +51,7 @@ class TestQualificationAgent:
         assert state.messages[-1]["content"] == reply
 
     @pytest.mark.asyncio
-    async def test_final_turn_extracts_score(self):
+    async def test_final_turn_extracts_score(self) -> None:
         """After 6 answers the agent embeds a <score> block; state becomes complete."""
         from backend.agents.qualification_agent import QualificationState, next_message
 
@@ -70,7 +71,7 @@ class TestQualificationAgent:
         assert state.score == 8.0
 
     @pytest.mark.asyncio
-    async def test_messages_accumulate(self):
+    async def test_messages_accumulate(self) -> None:
         """Each call appends both user and assistant turns to state.messages."""
         from backend.agents.qualification_agent import QualificationState, next_message
 
@@ -89,7 +90,7 @@ class TestQualificationAgent:
         assert state.messages[1]["role"] == "assistant"
 
     @pytest.mark.asyncio
-    async def test_low_score_persists(self):
+    async def test_low_score_persists(self) -> None:
         """Score below threshold is still stored correctly."""
         from backend.agents.qualification_agent import QualificationState, next_message
 
@@ -123,7 +124,7 @@ class TestSupportAgent:
         return mock_db
 
     @pytest.mark.asyncio
-    async def test_normal_reply(self):
+    async def test_normal_reply(self) -> None:
         """Non-escalation message returns response without escalation flag."""
         from backend.agents.support_agent import handle_message
 
@@ -148,7 +149,7 @@ class TestSupportAgent:
         assert "invoice" in result.message.lower()
 
     @pytest.mark.asyncio
-    async def test_escalation_extracted(self):
+    async def test_escalation_extracted(self) -> None:
         """<escalate> tag is stripped from message text and sets escalation fields."""
         from backend.agents.support_agent import handle_message
 
@@ -174,7 +175,7 @@ class TestSupportAgent:
         assert "<escalate>" not in result.message
 
     @pytest.mark.asyncio
-    async def test_project_context_injected(self):
+    async def test_project_context_injected(self) -> None:
         """If client has active projects, the system prompt is extended with them."""
         from backend.agents.support_agent import handle_message
 
@@ -207,7 +208,7 @@ class TestSupportAgent:
 class TestMatcherAgent:
     """Tests for backend.agents.matcher_agent.match_solutions."""
 
-    _CATALOG = [
+    _CATALOG: ClassVar[list[dict]] = [
         {
             "slug": "invoice-bot",
             "title_en": "Invoice Bot",
@@ -222,7 +223,7 @@ class TestMatcherAgent:
         },
     ]
 
-    _VALID_JSON = """{
+    _VALID_JSON: ClassVar[str] = """{
         "matches": [
             {"slug": "invoice-bot", "title": "Invoice Bot", "category": "Finance",
              "score": 0.95, "explanation": "Directly automates your billing workflow."},
@@ -235,7 +236,7 @@ class TestMatcherAgent:
     }"""
 
     @pytest.mark.asyncio
-    async def test_returns_match_response(self):
+    async def test_returns_match_response(self) -> None:
         """Valid JSON from Claude is parsed into a MatchResponse object."""
         from backend.agents.matcher_agent import MatchResponse, match_solutions
 
@@ -261,7 +262,7 @@ class TestMatcherAgent:
         assert result.matches[0].score == 0.95
 
     @pytest.mark.asyncio
-    async def test_summary_present(self):
+    async def test_summary_present(self) -> None:
         """MatchResponse.summary is populated from Claude's JSON."""
         from backend.agents.matcher_agent import match_solutions
 
@@ -284,7 +285,7 @@ class TestMatcherAgent:
         assert "Invoice Bot" in result.summary
 
     @pytest.mark.asyncio
-    async def test_catalog_passed_to_claude(self):
+    async def test_catalog_passed_to_claude(self) -> None:
         """Solution catalog fetched from DB is included in the Claude prompt."""
         from backend.agents.matcher_agent import match_solutions
 
@@ -310,7 +311,7 @@ class TestMatcherAgent:
         assert "lead-qualify" in user_content
 
     @pytest.mark.asyncio
-    async def test_invalid_json_raises(self):
+    async def test_invalid_json_raises(self) -> None:
         """If Claude returns non-JSON, a ValidationError or JSONDecodeError is raised."""
         import json
 

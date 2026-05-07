@@ -1,10 +1,14 @@
 """InAi FastAPI application entry point."""
 
 import asyncio
+import logging
+import re as _re
 import traceback
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+
+logger = logging.getLogger(__name__)
 
 # ─── Sentry error monitoring ─────────────────────────────────────────────────
 from lib.config import settings as _settings_early
@@ -23,6 +27,10 @@ if _settings_early.sentry_dsn:
         send_default_pii=False,
     )
 
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+
+import api.middleware.rate_limit as _rl_mod
 from api.routes import (
     admin,
     billing,
@@ -34,11 +42,7 @@ from api.routes import (
     projects,
     solutions,
 )
-import api.middleware.rate_limit as _rl_mod
 from lib.config import settings
-from fastapi import FastAPI, Request, Response
-from fastapi.middleware.cors import CORSMiddleware
-
 
 # ─── Layer 27: Rate limit store cleanup ──────────────────────────────────────
 
@@ -46,16 +50,17 @@ async def _prune_rate_limits() -> None:
     """Periodically remove stale entries from the rate-limit store."""
     while True:
         await asyncio.sleep(3600)
-        _rl_mod._prune_store()
+        _rl_mod._prune_store()  # noqa: SLF001
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Application startup/shutdown lifecycle."""
-    asyncio.create_task(_prune_rate_limits())
+    _bg_task = asyncio.create_task(_prune_rate_limits())
     from scheduler import start_scheduler
     start_scheduler()
     yield
+    _bg_task.cancel()
 
 
 app = FastAPI(
@@ -92,7 +97,10 @@ app.add_middleware(
 _MAX_BODY_SIZE = 1 * 1024 * 1024  # 1 MB default limit
 
 @app.middleware("http")
-async def limit_request_body(request: Request, call_next) -> Response:  # type: ignore[type-arg]
+async def limit_request_body(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
     """Reject requests whose Content-Length exceeds 1 MB.
 
     Layer 18: Prevents large-body DoS attacks and oversized payload injection.
@@ -137,7 +145,10 @@ def _client_ip(request: Request) -> str:
 
 
 @app.middleware("http")
-async def enforce_admin_ip_whitelist(request: Request, call_next) -> Response:  # type: ignore[type-arg]
+async def enforce_admin_ip_whitelist(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
     """Layer 5 — Reject /api/admin/* requests from non-whitelisted IPs.
 
     If ADMIN_IP_WHITELIST is empty the check is skipped (dev default).
@@ -156,36 +167,48 @@ async def enforce_admin_ip_whitelist(request: Request, call_next) -> Response:  
 # ─── Error reporting: forward 500s to admin error log ────────────────────────
 
 @app.middleware("http")
-async def report_errors_to_admin(request: Request, call_next) -> Response:  # type: ignore[type-arg]
+async def report_errors_to_admin(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
     """Forward unhandled backend 500s to the admin error panel."""
     try:
         response: Response = await call_next(request)
-        return response
     except Exception as exc:
         # Report to admin panel (fire-and-forget)
         try:
             import httpx as _httpx
             _app_url = settings.app_url.rstrip("/")
-            _httpx.post(
-                f"{_app_url}/api/errors",
-                json={
-                    "type": "backend",
-                    "message": str(exc),
-                    "stack": traceback.format_exc(),
-                    "url": str(request.url),
-                },
-                timeout=3,
-            )
-        except Exception:
-            pass
+            async with _httpx.AsyncClient() as _client:
+                await _client.post(
+                    f"{_app_url}/api/errors",
+                    json={
+                        "type": "backend",
+                        "message": str(exc),
+                        "stack": traceback.format_exc(),
+                        "url": str(request.url),
+                    },
+                    timeout=3,
+                )
+        except Exception:  # noqa: BLE001
+            logger.warning("Failed to report error to admin panel")
         raise
+    else:
+        return response
 
 
 # ─── Layer 15: Request ID tracking ───────────────────────────────────────────
-_UUID_RE = __import__("re").compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", __import__("re").I)
+_UUID_RE = _re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    _re.IGNORECASE,
+)
+
 
 @app.middleware("http")
-async def add_request_id(request: Request, call_next) -> Response:  # type: ignore[type-arg]
+async def add_request_id(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
     """Attach a unique X-Request-ID to every response for log correlation.
 
     Layer 15: Caller-supplied IDs are accepted only if they match UUID format
@@ -193,7 +216,8 @@ async def add_request_id(request: Request, call_next) -> Response:  # type: igno
     """
     caller_id = request.headers.get("X-Request-ID", "")
     # Validate: only accept well-formed UUIDs from callers
-    request_id = caller_id if (caller_id and _UUID_RE.match(caller_id)) else str(uuid.uuid4())
+    has_valid_id = caller_id and _UUID_RE.match(caller_id)
+    request_id = caller_id if has_valid_id else str(uuid.uuid4())
     request.state.request_id = request_id
     response: Response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
@@ -202,7 +226,11 @@ async def add_request_id(request: Request, call_next) -> Response:  # type: igno
 
 # ─── Layer 7d: Security response headers ─────────────────────────────────────
 @app.middleware("http")
-async def add_security_headers(request: Request, call_next) -> Response:  # type: ignore[type-arg]
+async def add_security_headers(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
+    """Attach security-related HTTP response headers to every reply."""
     response: Response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"

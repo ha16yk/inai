@@ -5,15 +5,18 @@ from __future__ import annotations
 import asyncio
 import hmac
 import logging
+from typing import TYPE_CHECKING, Annotated
 
-from uuid import UUID
+from fastapi import APIRouter, Header, HTTPException, status
 
 from agents.qualification_agent import QualificationState, next_message
 from lib.config import settings
 from lib.supabase import get_supabase
-from services.resend_email import send_email
 from services.email_templates import hot_lead_alert as _hot_lead_tpl
-from fastapi import APIRouter, Header, HTTPException, status
+from services.resend_email import send_email
+
+if TYPE_CHECKING:
+    from uuid import UUID
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +62,10 @@ async def _run_qualification(lead_id: str, lead_name: str, lead_email: str) -> N
 
     result = (
         db.table("leads")
-        .select("industry, company_size, budget_range, problem_description, urgency, ai_experience")
+        .select(
+            "industry, company_size, budget_range, "
+            "problem_description, urgency, ai_experience"
+        )
         .eq("id", lead_id)
         .maybe_single()
         .execute()
@@ -82,13 +88,16 @@ async def _run_qualification(lead_id: str, lead_name: str, lead_email: str) -> N
         state = await next_message(state, initial)
 
         if state.is_complete and state.score is not None:
-            score = int(round(state.score))
+            score = round(state.score)
             new_status = "qualified" if score >= 6 else "contacted"
             db.table("leads").update({
                 "qualification_score": score,
                 "status": new_status,
             }).eq("id", lead_id).execute()
-            logger.info("Lead %s qualified: score=%s status=%s", lead_id, score, new_status)
+            logger.info(
+                "Lead %s qualified: score=%s status=%s",
+                lead_id, score, new_status,
+            )
 
             if score >= 7:
                 _subject, _html = _hot_lead_tpl(
@@ -103,7 +112,7 @@ async def _run_qualification(lead_id: str, lead_name: str, lead_email: str) -> N
 @router.post("/qualify/{lead_id}")
 async def trigger_qualification(
     lead_id: UUID,
-    x_internal_token: str = Header(default="", alias="X-Internal-Token"),
+    x_internal_token: Annotated[str, Header(alias="X-Internal-Token")] = "",
 ) -> dict:
     """Internal: trigger qualification for a lead.
 
@@ -129,7 +138,10 @@ async def trigger_qualification(
         return {"ok": False, "reason": "lead not found"}
 
     lead = result.data
-    asyncio.create_task(
-        _run_qualification(lead_id_str, lead.get("full_name", ""), lead.get("email", ""))
+    _qual_task = asyncio.create_task(
+        _run_qualification(
+            lead_id_str, lead.get("full_name", ""), lead.get("email", "")
+        )
     )
+    del _qual_task
     return {"ok": True}

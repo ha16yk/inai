@@ -50,13 +50,14 @@ def _try_billing_lock() -> bool:
         from lib.supabase import get_supabase
         db = get_supabase()
         result = db.rpc("pg_try_advisory_lock", {"key": _BILLING_LOCK_KEY}).execute()
-        # Supabase RPC returns the boolean result in result.data
-        return result.data is True
-    except Exception:
+    except Exception:  # noqa: BLE001
         # If the lock check itself fails, allow billing to proceed (fail-open)
         # to avoid silently skipping invoice generation.
         logger.warning("Advisory lock check failed — proceeding without lock")
         return True
+    else:
+        # Supabase RPC returns the boolean result in result.data
+        return result.data is True
 
 
 def _release_billing_lock() -> None:
@@ -65,7 +66,7 @@ def _release_billing_lock() -> None:
         from lib.supabase import get_supabase
         db = get_supabase()
         db.rpc("pg_advisory_unlock", {"key": _BILLING_LOCK_KEY}).execute()
-    except Exception:
+    except Exception:  # noqa: BLE001
         logger.warning("Failed to release billing advisory lock")
 
 
@@ -132,9 +133,14 @@ async def _overdue_loop() -> None:
         await asyncio.sleep(70)
 
 
+_scheduler_tasks: list[asyncio.Task[None]] = []
+
+
 def start_scheduler() -> None:
     """Start all background scheduler loops as asyncio tasks."""
-    asyncio.create_task(_billing_loop(), name="scheduler:billing")
-    asyncio.create_task(_follow_up_loop(), name="scheduler:follow_up")
-    asyncio.create_task(_overdue_loop(), name="scheduler:overdue")
+    _scheduler_tasks.extend([
+        asyncio.create_task(_billing_loop(), name="scheduler:billing"),
+        asyncio.create_task(_follow_up_loop(), name="scheduler:follow_up"),
+        asyncio.create_task(_overdue_loop(), name="scheduler:overdue"),
+    ])
     logger.info("Background scheduler started (billing, follow-up, overdue)")

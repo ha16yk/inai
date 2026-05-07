@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import re
-from typing import Literal
-from uuid import UUID
+from typing import TYPE_CHECKING, Literal
 
-from api.middleware.auth import AdminUser, CurrentUser
-from lib.supabase import get_supabase
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
+
+from lib.supabase import get_supabase
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from api.middleware.auth import AdminUser, CurrentUser
 
 router = APIRouter(prefix="/clients", tags=["clients"])
 
@@ -47,22 +51,27 @@ class ProfileUpdate(BaseModel):
     company_size: str | None = Field(None, min_length=1, max_length=30)
     phone: str | None = Field(None, min_length=7, max_length=30)
 
-    @field_validator("full_name", "company_name", "industry", "company_size", mode="before")
+    @field_validator(
+        "full_name", "company_name", "industry", "company_size", mode="before"
+    )
     @classmethod
     def strip_and_check(cls, v: str | None) -> str | None:
+        """Strip whitespace and convert blank strings to None."""
         if v is None:
             return v
         v = v.strip()
-        return v if v else None
+        return v or None
 
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, v: str | None) -> str | None:
+        """Validate phone number format against E.164-compatible pattern."""
         if v is None:
             return v
         v = v.strip()
         if v and not _PHONE_RE.match(v):
-            raise ValueError("Invalid phone number format")
+            msg = "Invalid phone number format"
+            raise ValueError(msg)
         return v
 
 

@@ -82,10 +82,12 @@ class Settings(BaseSettings):
                 logger.critical(
                     "INTERNAL_TOKEN is not set in production — "
                     "internal service calls to /leads/qualify/* will be blocked. "
-                    "Generate with: python -c \"import secrets; print(secrets.token_hex(32))\""
+                    "Generate with: python -c"
+                    ' "import secrets; print(secrets.token_hex(32))"'
                 )
             # Layer 7a — Validate CORS origins are HTTPS in production
-            for origin in (o.strip() for o in self.cors_origins.split(",") if o.strip()):
+            _origins = (o.strip() for o in self.cors_origins.split(",") if o.strip())
+            for origin in _origins:
                 if origin.startswith("http://") and "localhost" not in origin:
                     logger.critical(
                         "Insecure HTTP CORS origin in production: %s — "

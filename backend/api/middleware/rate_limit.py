@@ -20,15 +20,20 @@ import logging
 import time
 from collections import defaultdict
 from threading import Lock
-from typing import Callable
+from typing import TYPE_CHECKING
 
 from fastapi import HTTPException, Request, status
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
+    from upstash_redis import Redis
 
 logger = logging.getLogger(__name__)
 
 # ─── Backend selection ───────────────────────────────────────────────────────
 
-def _make_redis_backend():
+def _make_redis_backend() -> Redis | None:
     """Return an Upstash Redis client, or None if not configured."""
     try:
         from lib.config import settings
@@ -39,8 +44,10 @@ def _make_redis_backend():
             url=settings.upstash_redis_url,
             token=settings.upstash_redis_token,
         )
-    except Exception:
-        logger.warning("Upstash Redis not available — falling back to in-process rate limiter")
+    except Exception:  # noqa: BLE001
+        logger.warning(
+            "Upstash Redis not available — falling back to in-process rate limiter"
+        )
         return None
 
 
@@ -91,8 +98,7 @@ def _redis_check(key: str, limit: int, window_s: int) -> bool:
         pipe.expire(key, window_s)
         results = pipe.execute()
         count = results[0]
-        return count <= limit
-    except Exception:
+    except Exception:  # noqa: BLE001
         # Layer 14 — Fail-CLOSED: when Redis is unavailable we deny the request
         # to prevent rate-limit bypass via deliberate Redis disruption.
         logger.critical(
@@ -100,6 +106,8 @@ def _redis_check(key: str, limit: int, window_s: int) -> bool:
             "Check UPSTASH_REDIS_URL / UPSTASH_REDIS_TOKEN config."
         )
         return False
+    else:
+        return count <= limit
 
 
 # ─── Unified check ───────────────────────────────────────────────────────────
@@ -121,12 +129,18 @@ def _get_ip(request: Request) -> str:
     xff = request.headers.get("x-forwarded-for", "")
     if xff:
         return xff.split(",")[0].strip()
-    return request.headers.get("x-real-ip", request.client.host if request.client else "unknown")
+    return request.headers.get(
+        "x-real-ip", request.client.host if request.client else "unknown"
+    )
 
 
 # ─── Dependency factories ────────────────────────────────────────────────────
 
-def rate_limit(limit: int, window_s: int, key_fn: Callable[[Request], str] | None = None):
+def rate_limit(
+    limit: int,
+    window_s: int,
+    key_fn: Callable[[Request], str] | None = None,
+) -> Callable[[Request], Awaitable[None]]:
     """Return a FastAPI dependency that enforces rate limits.
 
     Usage::
@@ -150,7 +164,7 @@ def rate_limit(limit: int, window_s: int, key_fn: Callable[[Request], str] | Non
     return _dependency
 
 
-def ip_rate_limit(limit: int, window_s: int):
+def ip_rate_limit(limit: int, window_s: int) -> Callable[[Request], Awaitable[None]]:
     """IP-based rate limit dependency."""
     return rate_limit(limit, window_s, key_fn=_get_ip)
 

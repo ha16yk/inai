@@ -11,7 +11,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def log_event(
+def log_event(  # noqa: PLR0913
     event_type: str,
     actor_id: str | None = None,
     actor_ip: str | None = None,
@@ -24,7 +24,7 @@ def log_event(
     Import lazily to avoid circular imports with get_supabase.
     """
     try:
-        from lib.supabase import get_supabase  # noqa: PLC0415
+        from lib.supabase import get_supabase
 
         db = get_supabase()
         db.table("security_audit_log").insert({
@@ -35,6 +35,6 @@ def log_event(
             "target_id": target_id,
             "detail": detail or {},
         }).execute()
-    except Exception:  # noqa: BLE001
+    except Exception:
         # Audit log failure must never break the primary request
         logger.exception("Failed to write audit log event: %s", event_type)

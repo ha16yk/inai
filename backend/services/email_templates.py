@@ -5,6 +5,7 @@ clients strip <style> blocks, so everything must be inline.
 """
 
 from __future__ import annotations
+
 import html as _html
 
 
@@ -69,7 +70,7 @@ def _wrap(content: str) -> str:
 
 def welcome(full_name: str) -> tuple[str, str]:
     """Sent after a new user signs up."""
-    first = esc(full_name.split()[0] if full_name else "there")
+    first = esc(full_name.split(maxsplit=1)[0] if full_name else "there")
     content = (
         _H1.format(text="Welcome to InAi") +
         _P.format(text=f"Hi {_HL.format(text=first)},") +
@@ -86,9 +87,9 @@ def welcome(full_name: str) -> tuple[str, str]:
     return "Welcome to InAi", _wrap(content)
 
 
-def invoice_ready(client_name: str, total: int, invoice_id: str) -> tuple[str, str]:
+def invoice_ready(client_name: str, total: int, _invoice_id: str) -> tuple[str, str]:
     """Sent when an admin approves a draft invoice."""
-    first = esc(client_name.split()[0] if client_name else "there")
+    first = esc(client_name.split(maxsplit=1)[0] if client_name else "there")
     content = (
         _H1.format(text="Your invoice is ready") +
         _P.format(text=f"Hi {_HL.format(text=first)},") +
@@ -138,7 +139,7 @@ def hot_lead_alert(lead_name: str, lead_email: str, score: int, problem: str) ->
 
 def referral_reward(referrer_name: str) -> tuple[str, str]:
     """Sent to a referrer when their reward is approved."""
-    first = esc(referrer_name.split()[0] if referrer_name else "there")
+    first = esc(referrer_name.split(maxsplit=1)[0] if referrer_name else "there")
     content = (
         _H1.format(text="Your reward has been approved!") +
         _P.format(text=f"Hi {_HL.format(text=first)},") +
@@ -157,7 +158,7 @@ def referral_reward(referrer_name: str) -> tuple[str, str]:
 
 def project_stage_update(client_name: str, project_name: str, new_stage: str) -> tuple[str, str]:
     """Sent when a project moves to a new stage."""
-    first = esc(client_name.split()[0] if client_name else "there")
+    first = esc(client_name.split(maxsplit=1)[0] if client_name else "there")
     safe_project_name = esc(project_name)
     stage_label = esc(new_stage.replace("_", " ").title())
     stage_colors = {

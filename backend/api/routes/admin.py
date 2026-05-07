@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Literal
-from uuid import UUID
+from typing import TYPE_CHECKING, Literal
 
-from api.middleware.audit_log import log_event
-from api.middleware.auth import AdminUser
-from lib.supabase import get_supabase
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
+
+from api.middleware.audit_log import log_event
+from lib.supabase import get_supabase
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from api.middleware.auth import AdminUser
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -86,7 +90,9 @@ async def create_task(body: TaskCreate, request: Request, admin: AdminUser) -> d
     log_event(
         "admin.task_create",
         actor_id=admin["sub"],
-        actor_ip=request.headers.get("x-forwarded-for", "").split(",")[0].strip() or None,
+        actor_ip=(
+            request.headers.get("x-forwarded-for", "").split(",")[0].strip() or None
+        ),
         target_type="task",
         target_id=record.get("id"),
     )
@@ -120,7 +126,9 @@ async def update_task(
     log_event(
         "admin.task_update",
         actor_id=admin["sub"],
-        actor_ip=request.headers.get("x-forwarded-for", "").split(",")[0].strip() or None,
+        actor_ip=(
+            request.headers.get("x-forwarded-for", "").split(",")[0].strip() or None
+        ),
         target_type="task",
         target_id=str(task_id),
         detail={"fields": list(updates.keys())},
@@ -137,7 +145,9 @@ async def delete_task(task_id: UUID, request: Request, admin: AdminUser) -> dict
     log_event(
         "admin.task_delete",
         actor_id=admin["sub"],
-        actor_ip=request.headers.get("x-forwarded-for", "").split(",")[0].strip() or None,
+        actor_ip=(
+            request.headers.get("x-forwarded-for", "").split(",")[0].strip() or None
+        ),
         target_type="task",
         target_id=str(task_id),
     )
