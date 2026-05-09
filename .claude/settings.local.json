@@ -54,7 +54,24 @@
       "Bash(mkdir -p \"/home/hayk/inai/frontend/app/admin/solutions/[id]/edit\")",
       "Skill(update-config)",
       "mcp__supabase__get_project",
-      "mcp__supabase__get_advisors"
+      "mcp__supabase__get_advisors",
+      "Bash(python -m ruff check .)",
+      "Bash(uv run *)",
+      "Bash(~/.local/bin/ruff check *)",
+      "Bash(/snap/bin/ruff check *)",
+      "Bash(grep -v \"^$\\\\|^\\\\s*|\\\\|help:\")",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)",
+      "Bash(rm -f /home/hayk/inai/.git/index.lock)",
+      "Bash(/snap/bin/ruff format *)",
+      "Bash(git -C /home/hayk/inai status)",
+      "mcp__plugin_vercel-plugin_vercel__deploy_to_vercel",
+      "Bash(git commit --allow-empty -m ' *)",
+      "Bash(git commit --allow-empty -m 'chore: redeploy with env vars *)",
+      "mcp__plugin_vercel-plugin_vercel__web_fetch_vercel_url",
+      "mcp__plugin_vercel-plugin_vercel__get_runtime_logs",
+      "Bash(git commit --allow-empty -m 'chore: redeploy with correct project IDs and Supabase secrets *)"
     ]
   }
 }

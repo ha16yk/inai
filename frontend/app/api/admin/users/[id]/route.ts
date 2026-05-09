@@ -54,7 +54,7 @@ export async function GET(
 
   const [authRes, profileRes, activityRes, noteRes] = await Promise.all([
     db.auth.admin.getUserById(id).catch(() => ({ data: { user: null }, error: null })),
-    db.from("profiles").select("*").eq("id", id).single(),
+    db.from("profiles").select("id, full_name, role, referral_code, created_at").eq("id", id).single(),
     db.from("analytics_events")
       .select("event, page, device, browser, country, created_at, properties")
       .eq("user_id", id)

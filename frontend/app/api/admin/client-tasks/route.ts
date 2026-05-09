@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
   const { data, error } = await db
     .from("client_tasks")
     .insert(record)
-    .select("*")
+    .select("id, title, description, status, priority, client_id, lead_id, developer_id, due_date, created_at")
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 

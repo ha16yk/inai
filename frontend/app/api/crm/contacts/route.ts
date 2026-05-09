@@ -17,8 +17,9 @@ export async function GET() {
 
   const { data, error } = await svc()
     .from("crm_contacts")
-    .select("*")
-    .order("created_at", { ascending: true });
+    .select("id, name, email, phone, company, position, tags, notes, created_at")
+    .order("created_at", { ascending: true })
+    .limit(500);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json(data);

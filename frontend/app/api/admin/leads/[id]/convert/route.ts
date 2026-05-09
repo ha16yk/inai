@@ -64,7 +64,7 @@ export async function POST(
   // 1. Fetch the lead
   const { data: lead, error: leadErr } = await supabase
     .from("leads")
-    .select("*")
+    .select("id, email, full_name, name, company, industry, phone, status")
     .eq("id", leadId)
     .single();
 

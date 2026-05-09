@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
   const { data, error } = await svc
     .from("support_messages")
     .insert(payload)
-    .select("*")
+    .select("id, client_id, role, content, media_url, media_type, read_at, sender_id, created_at")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

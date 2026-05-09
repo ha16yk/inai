@@ -20,8 +20,9 @@ export async function GET() {
 
   const { data, error } = await svc()
     .from("orders")
-    .select("*")
-    .order("created_at", { ascending: false });
+    .select("id, order_number, client_name, client_email, status, total_amount, currency, notes, lead_id, created_at")
+    .order("created_at", { ascending: false })
+    .limit(500);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json(data);

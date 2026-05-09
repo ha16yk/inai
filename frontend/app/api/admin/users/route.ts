@@ -43,9 +43,10 @@ export async function GET() {
   }
 
   // ── Primary source: profiles table ──────────────────────────────────────────
+  // Specific columns only — response shape uses id, full_name, phone, role, referral_code, created_at
   const { data: profiles, error: profilesError } = await svc
     .from("profiles")
-    .select("*")
+    .select("id, full_name, phone, role, referral_code, created_at")
     .order("role")
     .order("full_name");
 

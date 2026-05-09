@@ -45,7 +45,7 @@ export async function GET() {
   const supabase = serviceClient();
   const { data, error } = await supabase
     .from("app_errors")
-    .select("*")
+    .select("id, type, message, stack, url, user_id, resolved, resolved_at, auto_resolved, resolved_reason, created_at")
     .order("created_at", { ascending: false })
     .limit(100);
 
