@@ -2,7 +2,8 @@
 
 **Done since this list was written:** items 1 (solutions single source of
 truth), 2 (routes swallowing database errors), 3 (rate limiting),
-4 (chat attachments expiring) and 5 (server-side layout guards).
+4 (chat attachments expiring), 5 (server-side layout guards) and the
+end-to-end half of 6 (a real Playwright suite now exists and runs in CI).
 Their entries below are kept, struck through, for the record.
 
 Recorded rather than quietly left. Ordered by what I would do next.
@@ -88,11 +89,16 @@ prefixes, so middleware is no longer trivially skippable — but it remains a
 single point of failure for page-level access. API routes are individually
 guarded, so this leaks UI structure rather than data.
 
-## 6. Untested surfaces
+## 6. Untested surfaces — PARTLY DONE
 
-- No Playwright specs exist; `frontend/e2e/` is still absent. The signup →
-  confirm → dashboard journey was verified by hand this session, not by a
-  committed test.
+- ~~No Playwright specs exist~~ — 21 specs now live in `frontend/e2e/` and run
+  in CI against the real stack. They cover the public surface (status, console
+  errors, failed same-origin requests, leaked i18n keys), the catalogue being
+  database-backed with counts read from the database rather than hardcoded, the
+  sitemap agreeing with the router, and protected pages/APIs rejecting
+  anonymous callers. Still missing: the signup → confirm → dashboard journey
+  through Mailpit, which was verified by hand this session but not committed as
+  a test, and anything exercising the admin/developer UI while signed in.
 - The RLS suite proves denial for 8 exploits. Only one of them — the `profiles`
   recursion — has been demonstrated to fail against the old schema. The others
   are reasoned from the archived policy text, which is weaker evidence.
@@ -109,3 +115,16 @@ check the registrar. Bringing it back needs a hosting decision for the
 self-hosted stack, then updating the four GitHub Actions secrets and the Vercel
 environment. The new post-deploy check in `deploy.yml` will fail the deploy if
 the configured Supabase host does not resolve, so this cannot silently recur.
+
+## 8. The public site renders nothing server-side
+
+Found while writing the e2e specs: `ClientShell` only renders `children` after
+its intro `Preloader` reports done, so every public page ships an empty shell
+and fills it in on the client. There are literally zero `<a>` tags in the
+served HTML for `/solutions`.
+
+Search engines execute JavaScript, so this is not fatal, but for a marketing
+site whose whole job is being found it is a real risk — and it makes any
+HTML-level assertion (mine included, at first) measure the preloader instead of
+the page. Worth gating the preloader on a first visit only, or rendering
+children behind it rather than instead of it.

@@ -124,8 +124,18 @@ async function _middleware(request: NextRequest) {
     pathname === "/auth/reset-password" ||
     pathname.startsWith("/api/auth");
 
-  if (isAuthPath) {
-    const ok = await ratelimit("auth", `${ip}:${pathname}`, { limit: 10, windowSec: 60 });
+  // Only actual attempts, never page views. Next prefetches the "Sign in" link
+  // from every page, so limiting GETs meant ordinary browsing exhausted the
+  // quota and returned 429s on unrelated pages.
+  //
+  // The path goes in the SCOPE and the client id stays the identifier, so the
+  // limiter can still recognise an unidentifiable client — a compound
+  // `${ip}:${pathname}` identifier hid that and put everyone in one bucket.
+  const isAuthAttempt =
+    isAuthPath && !["GET", "HEAD", "OPTIONS"].includes(request.method.toUpperCase());
+
+  if (isAuthAttempt) {
+    const ok = await ratelimit(`auth:${pathname}`, ip, { limit: 10, windowSec: 60 });
     if (!ok) {
       return new NextResponse("Too many requests", {
         status: 429,

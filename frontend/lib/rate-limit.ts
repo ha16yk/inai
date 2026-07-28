@@ -25,6 +25,7 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { createServerClient } from "@supabase/ssr";
+import { UNKNOWN_IP } from "@/lib/security/client-ip";
 
 export type Spec = { limit: number; windowSec: number; failClosed?: boolean };
 
@@ -82,6 +83,7 @@ async function pgCheck(key: string, spec: Spec): Promise<boolean | null> {
 
 const _memStore = new Map<string, { count: number; resetAt: number }>();
 let _warnedAboutMemory = false;
+let _warnedAboutUnknownClient = false;
 
 function memCheck(key: string, spec: Spec): boolean {
   if (!_warnedAboutMemory) {
@@ -111,6 +113,23 @@ export async function ratelimit(
   identifier: string,
   spec: Spec,
 ): Promise<boolean> {
+  // An unidentifiable client cannot be rate limited meaningfully: keying every
+  // visitor to the same bucket means ordinary traffic exhausts the quota and
+  // real users throttle each other. Allow instead, and say so once — the fix
+  // is to run behind a proxy and set TRUST_PROXY_HEADERS=true, not to pretend
+  // this is a working limit.
+  if (identifier === UNKNOWN_IP || identifier.endsWith(`:${UNKNOWN_IP}`)) {
+    if (!_warnedAboutUnknownClient) {
+      _warnedAboutUnknownClient = true;
+      console.warn(
+        `[rate-limit] scope "${scope}" was asked to limit an unidentifiable client. ` +
+          "IP-based limits are inactive without TRUST_PROXY_HEADERS=true behind a " +
+          "trusted proxy. User-keyed limits are unaffected.",
+      );
+    }
+    return true;
+  }
+
   const key = `${scope}:${identifier}`;
 
   const limiter = getLimiter(scope, spec);
