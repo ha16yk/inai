@@ -25,9 +25,10 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# env files (all variants)
+# env files (all variants) — the template is the one exception
 .env
 .env.*
+!.env.example
 
 # vercel
 .vercel

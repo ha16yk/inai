@@ -1,18 +1,29 @@
 /** @type {import('next').NextConfig} */
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-const supabaseHost = supabaseUrl ? new URL(supabaseUrl).host : "";
+const supabaseParsed = supabaseUrl ? new URL(supabaseUrl) : null;
+const supabaseHost = supabaseParsed ? supabaseParsed.host : "";
 
 const isDev = process.env.NODE_ENV !== "production";
+
+// Derive the Supabase origins from the configured URL rather than assuming
+// https. A self-hosted/local stack is served over http on 127.0.0.1, and
+// emitting https://127.0.0.1:54321 here silently blocks every auth and
+// PostgREST call with a connect-src violation that surfaces as a generic
+// "failed to fetch".
+const supabaseOrigins = supabaseParsed
+  ? [
+      supabaseParsed.origin,
+      `${supabaseParsed.protocol === "https:" ? "wss:" : "ws:"}//${supabaseHost}`,
+    ]
+  : [];
 
 // Allow connections to Supabase.
 const connectSrc = [
   "'self'",
   "https://*.supabase.co",
   "wss://*.supabase.co",
-  ...(supabaseHost && !supabaseHost.startsWith("localhost")
-    ? [`https://${supabaseHost}`, `wss://${supabaseHost}`]
-    : []),
+  ...supabaseOrigins,
   // Retell AI voice infrastructure. The Retell SDK connects to api.retellai.com
   // for the REST call, then opens a WebSocket to a LiveKit signaling server
   // (the URL is embedded in the access_token). Without LiveKit hosts in
@@ -40,8 +51,12 @@ const ContentSecurityPolicy = [
   `script-src 'self' ${isDev ? "'unsafe-eval'" : ""} 'unsafe-inline'`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
-  // Layer 24 — img-src: no data URIs in production (prevents base64 exfil)
-  `img-src 'self' data: blob: https:`,
+  // Storage objects are served from the Supabase origin, which is http for a
+  // self-hosted/local stack — without it every chat attachment is blocked.
+  `img-src 'self' data: blob: https: ${supabaseOrigins[0] ?? ""}`.trim(),
+  // There was no media-src at all, so <video>/<audio> fell back to default-src
+  // 'self' and every uploaded video was blocked.
+  `media-src 'self' blob: ${supabaseOrigins[0] ?? ""}`.trim(),
   `connect-src ${connectSrc}`,
   "frame-src 'none'",
   "frame-ancestors 'none'",
@@ -66,7 +81,9 @@ const securityHeaders = [
   // Layer 7d — Referrer control
   { key: "Referrer-Policy",                value: "strict-origin-when-cross-origin" },
   // Layer 7d — Permissions Policy: opt out of unused browser features
-  { key: "Permissions-Policy",             value: "camera=*, microphone=*, geolocation=(), payment=(), usb=(), interest-cohort=()" },
+  // camera/microphone are `self`, not `*`: the Retell voice demo needs them on
+  // our own origin, but `*` also grants them to any cross-origin iframe.
+  { key: "Permissions-Policy",             value: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()" },
   // Layer 7d — Disable DNS prefetching (avoids leaking visited hostnames)
   { key: "X-DNS-Prefetch-Control",         value: "off" },
   // Layer 7d — Legacy XSS filter
@@ -74,8 +91,8 @@ const securityHeaders = [
   // Layer 28 — Cross-Origin isolation headers
   { key: "Cross-Origin-Opener-Policy",     value: "same-origin" },
   { key: "Cross-Origin-Resource-Policy",   value: "same-origin" },
-  // Layer 7d — Remove server fingerprint (Next.js adds x-powered-by)
-  { key: "X-Powered-By",                  value: "" },
+  // The server fingerprint is removed by `poweredByHeader: false` below.
+  // Emitting an empty X-Powered-By here was itself a fingerprint.
 ];
 
 // Backend URL for SSR-side proxy rewrites.
