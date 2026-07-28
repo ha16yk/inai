@@ -1,3 +1,5 @@
+import { withSentryConfig } from "@sentry/nextjs";
+
 /** @type {import('next').NextConfig} */
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -127,4 +129,12 @@ const nextConfig = {
   // a `.js`-suffixed path skipped middleware *and* got proxied.
 };
 
-export default nextConfig;
+// withSentryConfig installs the build-time plugin (source maps, tunnelling).
+// Source-map upload is disabled unless an auth token is present, so a local
+// build with no Sentry credentials is a clean no-op rather than a warning
+// storm or a failed upload step.
+export default withSentryConfig(nextConfig, {
+  silent: true,
+  webpack: { treeshake: { removeDebugLogging: true } },
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+});

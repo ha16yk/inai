@@ -19,7 +19,7 @@ Sentry.init({
   environment: process.env.NODE_ENV,
   tracesSampleRate: 0.1,
   sendDefaultPii: false,
-  enabled: process.env.NODE_ENV === "production",
+  enabled: Boolean(process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN),
   beforeSend(event) {
     if (event.request) {
       if (event.request.headers) scrub(event.request.headers);
