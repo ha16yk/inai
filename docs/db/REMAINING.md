@@ -1,0 +1,106 @@
+# Known remaining work — 2026-07-28
+
+Recorded rather than quietly left. Ordered by what I would do next.
+
+## 1. Solutions: still two sources of truth (highest priority)
+
+The database is seeded with **73** solutions. The public pages still render
+`frontend/lib/data/solutions.ts`, which has **6**. `lib/data/solutions.server.ts`
+is written and working (the sitemap uses it), but the public listing and detail
+pages have not been switched over.
+
+**The two catalogues share zero slugs.** The seed uses `sales-pipeline-crm`;
+the static file uses `ai-sales-pipeline`. So this is not a merge — it is a
+decision about which catalogue is real. A third vocabulary exists in
+`lib/services/scoring.service.ts` (10 slugs, matching neither).
+
+The sitemap currently intersects the two and therefore lists only the 9 static
+routes. That is deliberate: advertising all 73 while the detail page resolves 6
+would publish ~67 URLs that 404.
+
+Blockers to finishing the switch, none hard:
+- `SolutionDetail` expects `pain_points` and `features`; the rebuilt schema
+  drops both (no code read them, no seed row set them). Either render without
+  them or add them back.
+- `PRICING_LABELS` is keyed `starter|growth|enterprise`, but the seed uses
+  `monthly|one_time|custom`. A lookup miss would crash the page, so the
+  adapter needs a fallback.
+- `app/(public)/solutions/page.tsx` is a client component that imports the
+  catalogue at module scope; it needs splitting into a server page plus a
+  client browser component.
+- `[slug]/page.tsx` injects JSON-LD via `dangerouslySetInnerHTML` under a CSP
+  that allows `unsafe-inline`. Static content makes that safe today; DB content
+  edited in the admin console would make it stored XSS. Escape `<` and `>`
+  before switching.
+
+Also still wrong: `app/(public)/solutions/layout.tsx` claims "79 solutions" and
+`app/(public)/roadmap/page.tsx` claims 73 in hardcoded copy. Both should be
+computed with `countPublishedSolutions()`.
+
+## 2. Routes that return `[]` with HTTP 200 on a database error
+
+55 query sites across 35 route files destructure only `data` and never inspect
+`error`. An admin page then shows "no data" instead of an error, which is
+precisely how schema drift stays invisible — it is why nobody noticed the
+`page_events` table never existed. Each should be
+`if (error) return NextResponse.json({ error: error.message }, { status: 500 })`.
+
+Not done here because it is a 55-site mechanical sweep with real regression
+risk, and the schema/code checker now covers the specific failure it was
+hiding.
+
+## 3. Rate limiting is still effectively off
+
+`lib/rate-limit.ts` falls back to a per-instance in-memory map when no Upstash
+credentials are set, and fails **open** when the store throws. Only 9 of 69
+routes call it at all; `/api/chat/upload` (10 MB writes) and every
+`/api/admin/*` route are unlimited.
+
+Recommended fix, given self-hosting: a `rate_limit_hit(key, limit, window)`
+SQL function and a Postgres-backed limiter. Postgres is the only option that
+works identically in the Edge runtime (where `middleware.ts` runs), in route
+handlers, and in Node — a TCP Redis client cannot be used in middleware, which
+is why the code reached for Upstash's REST client originally.
+
+Also: every IP-keyed limit reads `x-forwarded-for` unconditionally, so a client
+can forge a fresh identity per request. Gate that on a `TRUST_PROXY_HEADERS`
+env var (already documented in `.env.example`, not yet consumed).
+
+## 4. Chat attachments still store expiring URLs
+
+`app/api/chat/upload/route.ts` returns a 1-hour signed URL which is then
+persisted verbatim into `media_url` and re-rendered forever, across five API
+routes and four pages. There is no re-signing path anywhere, so **every
+attachment 404s an hour after upload**. The storage policies are now correctly
+scoped by owner prefix, so the remaining work is: store the path, sign on read,
+and check the caller owns the prefix.
+
+## 5. No server-side guards on protected layouts
+
+`app/{admin,developer,dashboard}/layout.tsx` still contain no auth logic. The
+middleware matcher bypass is closed and the catch now fails closed for those
+prefixes, so middleware is no longer trivially skippable — but it remains a
+single point of failure for page-level access. API routes are individually
+guarded, so this leaks UI structure rather than data.
+
+## 6. Untested surfaces
+
+- No Playwright specs exist; `frontend/e2e/` is still absent. The signup →
+  confirm → dashboard journey was verified by hand this session, not by a
+  committed test.
+- The RLS suite proves denial for 8 exploits. Only one of them — the `profiles`
+  recursion — has been demonstrated to fail against the old schema. The others
+  are reasoned from the archived policy text, which is weaker evidence.
+- Realtime subscription delivery is not exercised. Publication membership and
+  `REPLICA IDENTITY FULL` are verified; end-to-end WebSocket delivery is not.
+- Third-party integrations (Retell, Resend, Gemini, OpenRouter, Google Places)
+  have valid keys, verified by live probes, but no automated test.
+
+## 7. Production is still down
+
+Nothing in this work restores production. `inai-evn.vercel.app` is built
+against the deleted Supabase project, and `inai.am` does not resolve at all —
+check the registrar. Bringing it back needs a hosting decision for the
+self-hosted stack, then updating the four GitHub Actions secrets and the Vercel
+environment. The new post-deploy check in `deploy.yml` will fail the deploy if
+the configured Supabase host does not resolve, so this cannot silently recur.
