@@ -1,8 +1,8 @@
 # Known remaining work — updated 2026-07-29
 
 **Done since this list was written:** items 1 (solutions single source of
-truth), 2 (routes swallowing database errors), 3 (rate limiting) and
-4 (chat attachments expiring).
+truth), 2 (routes swallowing database errors), 3 (rate limiting),
+4 (chat attachments expiring) and 5 (server-side layout guards).
 Their entries below are kept, struck through, for the record.
 
 Recorded rather than quietly left. Ordered by what I would do next.
@@ -80,7 +80,7 @@ attachment 404s an hour after upload**. The storage policies are now correctly
 scoped by owner prefix, so the remaining work is: store the path, sign on read,
 and check the caller owns the prefix.
 
-## 5. No server-side guards on protected layouts
+## ~~5. No server-side guards on protected layouts~~ — DONE
 
 `app/{admin,developer,dashboard}/layout.tsx` still contain no auth logic. The
 middleware matcher bypass is closed and the catch now fails closed for those

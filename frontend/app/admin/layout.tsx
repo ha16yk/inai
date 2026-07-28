@@ -1,6 +1,11 @@
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { requireAdminPage } from "@/lib/auth/require-role";
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  // Server-side gate. Middleware also guards this prefix; this makes the
+  // page independent of it, rather than trusting a single check.
+  await requireAdminPage();
+
   return (
     <div className="flex min-h-screen bg-bg-base">
       <AdminSidebar />
