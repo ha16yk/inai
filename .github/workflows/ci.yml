@@ -72,6 +72,37 @@ jobs:
           path: verify/artifacts/verdict.tsv
           if-no-files-found: ignore
 
+  security-behaviour:
+    name: RLS exploit suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # The real stack, not a bare Postgres: these tests need GoTrue to mint
+      # real user JWTs and storage-api to enforce bucket policies.
+      - name: Start Supabase
+        run: supabase start
+
+      - name: Apply schema and seed
+        run: supabase db reset
+
+      # Every referenced table, RPC and bucket must exist. This is the check
+      # that catches a query against an object no migration ever created.
+      - name: Schema/code completeness
+        run: bash verify/schema/check-refs.sh
+        env:
+          SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+      # Attempts real exploits as real unprivileged users and requires that
+      # every one of them fails.
+      - name: Adversarial RLS suite
+        run: |
+          export SUPABASE_ANON_KEY="$(supabase status -o json | python3 -c 'import sys,json;print(json.load(sys.stdin)["ANON_KEY"])')"
+          bash verify/rls/run.sh
+
   security:
     name: Security scanning
     runs-on: ubuntu-latest
