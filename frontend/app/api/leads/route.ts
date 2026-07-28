@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { after } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { ratelimit } from "@/lib/rate-limit";
+import {
+  scoreLead,
+  statusForScore,
+  HOT_LEAD_THRESHOLD,
+} from "@/lib/services/qualification.service";
+import { hotLeadEmail } from "@/lib/email/templates";
+import { sendEmail } from "@/lib/email/send";
 
 // Layer 5 — Input validation helpers
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -89,14 +97,50 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Submission failed" }, { status: 500 });
   }
 
-  // Fire qualification agent in the background (non-blocking)
-  const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8000";
-  const internalToken = process.env.INTERNAL_TOKEN ?? "";
-  fetch(`${backendUrl}/api/leads/qualify/${inserted.id}`, {
-    method: "POST",
-    headers: { "X-Internal-Token": internalToken },
-  }).catch(() => {
-    // Best-effort — qualification failure never blocks the lead form
+  // Qualification runs after the response is sent. `after()` keeps the work
+  // alive for the lifetime of the request rather than relying on a dangling
+  // promise — the retired FastAPI version used asyncio.create_task and then
+  // deleted its only reference, so the task could be garbage-collected
+  // mid-flight.
+  const leadId = inserted.id;
+  after(async () => {
+    try {
+      const { data: lead } = await supabase
+        .from("leads")
+        .select("industry, company_size, budget_range, problem_description, urgency, ai_experience")
+        .eq("id", leadId)
+        .maybeSingle();
+      if (!lead) return;
+
+      const scored = await scoreLead(lead);
+      if (!scored) return;
+
+      await supabase
+        .from("leads")
+        .update({ qualification_score: scored.score, status: statusForScore(scored.score) })
+        .eq("id", leadId);
+
+      const adminEmail = process.env.ADMIN_EMAIL;
+      if (scored.score >= HOT_LEAD_THRESHOLD && adminEmail) {
+        const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+        await sendEmail({
+          to:      adminEmail,
+          subject: `Hot lead: ${name} (${scored.score}/10)`,
+          html:    hotLeadEmail({
+            name,
+            email,
+            score:    scored.score,
+            problem:  lead.problem_description ?? "",
+            summary:  scored.summary,
+            leadsUrl: `${base}/admin/leads`,
+          }),
+        });
+      }
+    } catch (err) {
+      // The lead is already saved; scoring is best-effort and must never
+      // surface as a failed submission.
+      console.error("[leads] qualification failed:", err);
+    }
   });
 
   return NextResponse.json({ ok: true });

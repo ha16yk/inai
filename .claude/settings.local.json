@@ -71,7 +71,9 @@
       "Bash(git commit --allow-empty -m 'chore: redeploy with env vars *)",
       "mcp__plugin_vercel-plugin_vercel__web_fetch_vercel_url",
       "mcp__plugin_vercel-plugin_vercel__get_runtime_logs",
-      "Bash(git commit --allow-empty -m 'chore: redeploy with correct project IDs and Supabase secrets *)"
+      "Bash(git commit --allow-empty -m 'chore: redeploy with correct project IDs and Supabase secrets *)",
+      "Bash(git commit *)",
+      "Bash(sudo chown *)"
     ]
   }
 }

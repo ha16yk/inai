@@ -95,9 +95,6 @@ const securityHeaders = [
   // Emitting an empty X-Powered-By here was itself a fingerprint.
 ];
 
-// Backend URL for SSR-side proxy rewrites.
-const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:8000";
-
 const nextConfig = {
   transpilePackages: ["retell-client-js-sdk", "@vladmandic/face-api"],
 
@@ -124,16 +121,10 @@ const nextConfig = {
     ];
   },
 
-  async rewrites() {
-    return {
-      fallback: [
-        {
-          source: "/api/:path*",
-          destination: `${BACKEND_URL}/api/:path*`,
-        },
-      ],
-    };
-  },
+  // The catch-all `/api/:path*` fallback rewrite to the FastAPI backend was
+  // removed with that backend. It forwarded every unmatched /api path to an
+  // external origin and was the amplifier for the middleware matcher bypass:
+  // a `.js`-suffixed path skipped middleware *and* got proxied.
 };
 
 export default nextConfig;

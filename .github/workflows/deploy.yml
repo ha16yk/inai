@@ -2,11 +2,7 @@ name: Deploy
 
 on:
   push:
-    branches:
-      - main
-
-env:
-  VERCEL_ORG_ID: team_vQuOb0P6g1BXbMbCCgMTiaLE
+    branches: [main]
 
 jobs:
   deploy-frontend:
@@ -16,13 +12,14 @@ jobs:
       run:
         working-directory: frontend
     env:
-      VERCEL_PROJECT_ID: prj_dlTN8oskTdU9eDMnkhndbl1fwovc
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
 
@@ -43,35 +40,20 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
       - name: Deploy
-        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }} > deploy-url.txt
 
-  deploy-backend:
-    name: Deploy Backend (Vercel)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
-    env:
-      VERCEL_PROJECT_ID: prj_E0NRiAE0nsF8mcl9o9Buf6XMBd0k
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - uses: astral-sh/setup-uv@v3
-        with:
-          version: "latest"
-
-      - name: Install Vercel CLI
-        run: npm install -g vercel@latest
-
-      - name: Pull Vercel environment
-        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
-
-      - name: Build
-        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
-
-      - name: Deploy
-        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+      # The previous deployment was green for weeks while its database did not
+      # exist, because nothing downstream of the build ever touched it. This
+      # step fails the deploy if the configured Supabase host does not resolve.
+      - name: Post-deploy smoke check
+        run: |
+          set -e
+          DEPLOY_URL=$(cat deploy-url.txt)
+          echo "deployed: $DEPLOY_URL"
+          curl -fsS "$DEPLOY_URL/api/csrf" > /dev/null
+          HOST=$(echo "${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}" | sed -E 's#^https?://##; s#/.*##')
+          if ! getent hosts "$HOST" > /dev/null; then
+            echo "FATAL: configured Supabase host '$HOST' does not resolve." >&2
+            exit 1
+          fi
+          echo "Supabase host $HOST resolves."

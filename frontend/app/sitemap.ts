@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { fetchSolutions } from "@/lib/api/solutions";
+import { listSolutions } from "@/lib/data/solutions.server";
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://inai.am";
 
@@ -16,18 +16,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/terms`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
   ];
 
-  let solutionRoutes: MetadataRoute.Sitemap = [];
-  try {
-    const res = await fetchSolutions({ per_page: 100 });
-    solutionRoutes = res.items.map((s) => ({
-      url: `${BASE_URL}/solutions/${s.slug}`,
-      lastModified: new Date(),
-      changeFrequency: "monthly" as const,
-      priority: s.is_featured ? 0.85 : 0.7,
-    }));
-  } catch {
-    // Sitemap generation should not block build
-  }
+  // Read the same source the public pages render, so the sitemap can no longer
+  // advertise URLs that 404. listSolutions logs and returns [] on failure
+  // rather than throwing, which keeps the build unblocked without hiding the
+  // error the way the previous silent catch did.
+  const solutions = await listSolutions();
+  const solutionRoutes: MetadataRoute.Sitemap = solutions.map((s) => ({
+    url: `${BASE_URL}/solutions/${s.slug}`,
+    lastModified: s.updated_at ? new Date(s.updated_at) : new Date(),
+    changeFrequency: "monthly" as const,
+    priority: s.is_featured ? 0.85 : 0.7,
+  }));
 
   return [...staticRoutes, ...solutionRoutes];
 }

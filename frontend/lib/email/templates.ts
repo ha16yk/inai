@@ -94,6 +94,42 @@ export function welcomeEmail(name: string, dashboardUrl: string): string {
   });
 }
 
+/**
+ * Escape user-supplied text before it goes into email HTML. Lead names and
+ * problem descriptions come straight from a public form; the retired Python
+ * version interpolated them unescaped.
+ */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Internal alert when a lead scores at or above the hot threshold. */
+export function hotLeadEmail(opts: {
+  name:    string;
+  email:   string;
+  score:   number;
+  problem: string;
+  summary: string;
+  leadsUrl: string;
+}): string {
+  return buildEmailHtml({
+    headline: `Hot lead: ${escapeHtml(opts.name)} (${opts.score}/10)`,
+    body:
+      `<strong>${escapeHtml(opts.name)}</strong> &lt;${escapeHtml(opts.email)}&gt; ` +
+      `scored <strong>${opts.score}/10</strong>.<br><br>` +
+      `<em>${escapeHtml(opts.summary)}</em><br><br>` +
+      `Stated problem: ${escapeHtml(opts.problem) || "not provided"}`,
+    ctaText: "Open in admin",
+    ctaUrl:  opts.leadsUrl,
+    footerNote: "Sent automatically when a lead scores 7 or above.",
+  });
+}
+
 export function invoiceEmail(amount: string, dueDate: string, invoiceUrl: string): string {
   return buildEmailHtml({
     headline: "You have a new invoice",
