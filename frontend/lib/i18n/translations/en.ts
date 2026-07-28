@@ -11,7 +11,7 @@ export const en = {
   },
   footer: {
     tagline: "AI Solutions Platform",
-    description: "34+ ready-to-deploy AI solutions for Armenian and international businesses. Book a call. Get built.",
+    description: "Ready-to-deploy AI solutions for Armenian and international businesses. Book a call. Get built.",
     coords: "YEREVAN, AM",
     sections: {
       platform: "Platform",
@@ -35,7 +35,7 @@ export const en = {
   hero: {
     badge: "AI Solutions Platform",
     headline: "AI Solutions Built for Your Business",
-    sub: "Browse 34+ ready-to-deploy AI solutions. Book a call. Get built.",
+    sub: "Browse Ready-to-deploy AI solutions. Book a call. Get built.",
     cta1: "Explore Solutions",
     cta2: "Book a Demo",
     scroll: "Scroll",
@@ -281,7 +281,7 @@ export const en = {
   },
   solutions: {
     badge: "Solutions Catalog",
-    headline: "34+ AI Solutions.",
+    headline: "AI Solutions.",
     headlineAccent: "Built for Business.",
     sub: "Every solution is production-ready and customised to your stack in weeks — not months. Not sure which fits you? Let our AI find it.",
     findSolution: "Find My Solution →",

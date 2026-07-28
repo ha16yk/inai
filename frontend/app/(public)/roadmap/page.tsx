@@ -16,7 +16,7 @@ const QUARTERS = [
     label: "Q1 2026",
     status: "live",
     items: [
-      { title: "AI Solution Catalog — 73 solutions", done: true },
+      { title: "AI Solution Catalog", done: true },
       { title: "Client portal with project tracker", done: true },
       { title: "Qualification chatbot (6-question)", done: true },
       { title: "Multi-model support agent", done: true },

@@ -14,16 +14,17 @@ const CVDemo         = dynamic(() => import("@/components/demos/CVDemo").then((m
 const ERPDemo        = dynamic(() => import("@/components/demos/ERPDemo").then((m) => m.ERPDemo),        { ssr: false });
 const AnalyticsDemo  = dynamic(() => import("@/components/demos/AnalyticsDemo").then((m) => m.AnalyticsDemo), { ssr: false });
 import {
-  CATEGORY_META,
-  PRICING_LABELS,
+  categoryMeta,
+  pricingMeta,
   type Solution,
-} from "@/lib/data/solutions";
+} from "@/lib/data/solution-meta";
 
 const DEMO_MAP: Record<string, React.ComponentType> = {
   crm:        CRMDemo,
   voice:      VoiceAgentDemo,
   automation: AutomationDemo,
-  vision:     CVDemo,
+  cv:         CVDemo,
+  vision:     CVDemo,   // legacy alias: the catalogue canonicalised on "cv"
   erp:        ERPDemo,
   analytics:  AnalyticsDemo,
 };
@@ -64,8 +65,8 @@ export function SolutionDetail({ solution: s, similar }: SolutionDetailProps) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  const cat     = CATEGORY_META[s.category];
-  const pricing = PRICING_LABELS[s.pricing_tier];
+  const cat     = categoryMeta(s.category);
+  const pricing = pricingMeta(s.pricing_tier);
   const demoKey = s.demo_type ?? CATEGORY_DEMO_FALLBACK[s.category] ?? null;
   const DemoComponent = demoKey ? (DEMO_MAP[demoKey] ?? null) : null;
 
@@ -375,7 +376,7 @@ export function SolutionDetail({ solution: s, similar }: SolutionDetailProps) {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-bg-border">
               {similar.map((sim) => {
-                const simPricing = PRICING_LABELS[sim.pricing_tier];
+                const simPricing = pricingMeta(sim.pricing_tier);
                 return (
                   <Link
                     key={sim.slug}

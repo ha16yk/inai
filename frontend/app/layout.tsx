@@ -42,7 +42,7 @@ export const metadata: Metadata = {
     template: "%s | InAi",
   },
   description:
-    "Browse 79 ready-to-deploy AI solutions for Armenian and international businesses. Book a discovery call. Get built.",
+    "Browse our catalogue of ready-to-deploy AI solutions for Armenian and international businesses. Book a discovery call. Get built.",
   keywords: ["AI", "business automation", "CRM", "ERP", "AI agents", "Armenia", "artificial intelligence"],
   authors: [{ name: "InAi" }],
   creator: "InAi",
@@ -53,13 +53,13 @@ export const metadata: Metadata = {
     url: "https://inai.am",
     siteName: "InAi",
     title: "InAi — AI Solutions for Your Business",
-    description: "Browse 79 ready-to-deploy AI solutions. Book a call. Get built.",
+    description: "Browse our catalogue of ready-to-deploy AI solutions. Book a call. Get built.",
     images: [{ url: "https://inai.am/og-image.png", width: 1200, height: 630, alt: "InAi — AI Solutions" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "InAi — AI Solutions for Your Business",
-    description: "Browse 79 ready-to-deploy AI solutions. Book a call. Get built.",
+    description: "Browse our catalogue of ready-to-deploy AI solutions. Book a call. Get built.",
     images: ["https://inai.am/og-image.png"],
   },
   icons: {

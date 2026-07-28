@@ -1,22 +1,34 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { countPublishedSolutions } from "@/lib/data/solutions.server";
 
-export const metadata: Metadata = {
-  title: "AI Solutions",
-  description:
-    "Browse 79 production-ready AI solutions across CRM, AI Agents, Automations, Computer Vision, ERP, and Analytics. Deploy in 2–8 weeks.",
-  openGraph: {
-    title: "AI Solutions — InAi",
+/**
+ * The count is computed, never written down. It had drifted to four different
+ * numbers across the site: 79 here, 73 on the roadmap, "34+" in the
+ * dictionaries — and 6 actually rendered.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const count = await countPublishedSolutions();
+  const phrase = count > 0
+    ? `${count} production-ready AI solutions`
+    : "production-ready AI solutions";
+  const sentence = `${phrase[0].toUpperCase()}${phrase.slice(1)} for your business. Deploy in 2–8 weeks.`;
+
+  return {
+    title: "AI Solutions",
     description:
-      "79 production-ready AI solutions for your business. Deploy in 2–8 weeks.",
-    url: "https://inai.am/solutions",
-  },
-  twitter: {
-    title: "AI Solutions — InAi",
-    description:
-      "79 production-ready AI solutions for your business. Deploy in 2–8 weeks.",
-  },
-};
+      `Browse ${phrase} across CRM, AI Agents, Automations, Computer Vision, ERP, and Analytics. Deploy in 2–8 weeks.`,
+    openGraph: {
+      title: "AI Solutions — InAi",
+      description: sentence,
+      url: "https://inai.am/solutions",
+    },
+    twitter: {
+      title: "AI Solutions — InAi",
+      description: sentence,
+    },
+  };
+}
 
 export default function SolutionsLayout({ children }: { children: ReactNode }) {
   return children;

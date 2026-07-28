@@ -22,6 +22,12 @@ export interface SolutionRow {
   long_desc_en:      string | null;
   long_desc_hy:      string | null;
   long_desc_ru:      string | null;
+  pain_points_en:    string[] | null;
+  pain_points_hy:    string[] | null;
+  pain_points_ru:    string[] | null;
+  features_en:       string[] | null;
+  features_hy:       string[] | null;
+  features_ru:       string[] | null;
   industries:        string[] | null;
   complexity_rating: number | null;
   roi_estimate:      string | null;
@@ -36,7 +42,9 @@ export interface SolutionRow {
 
 const SELECT_COLUMNS =
   "id, slug, category, title_en, title_hy, title_ru, short_desc_en, short_desc_hy, " +
-  "short_desc_ru, long_desc_en, long_desc_hy, long_desc_ru, industries, " +
+  "short_desc_ru, long_desc_en, long_desc_hy, long_desc_ru, " +
+  "pain_points_en, pain_points_hy, pain_points_ru, " +
+  "features_en, features_hy, features_ru, industries, " +
   "complexity_rating, roi_estimate, pricing_tier, pricing_from, setup_days, " +
   "demo_type, is_featured, is_published, updated_at";
 
