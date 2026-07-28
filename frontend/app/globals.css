@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* ── Armenian script font ── */
-:lang(hy), [lang="am"] {
+:lang(hy), [lang="hy"] {
   font-family: var(--font-armenian), var(--font-body), sans-serif;
 }
 

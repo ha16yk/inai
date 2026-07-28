@@ -1336,7 +1336,7 @@ export const ru = {
         events: "событий",
         noActivity: "Нет отслеживаемой активности",
         adminNotes: "Заметки администратора",
-        noNotesYet: "",
+        noNotesYet: "Пока нет заметок",
         addNotePlaceholder: "Добавить заметку о пользователе...",
         add: "Добавить",
         lastSeen: "Последний раз видели",

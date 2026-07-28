@@ -1,4 +1,4 @@
-export const am = {
+export const hy = {
   nav: {
     solutions: "Լուծումներ",
     discover: "Հայտնաբերել",
@@ -1353,7 +1353,7 @@ export const am = {
         events: "իրադարձություն",
         noActivity: "Հետևման ակտիվություն չկա:",
         adminNotes: "Ադմինի Նշումներ",
-        noNotesYet: "",
+        noNotesYet: "Դեռ նշումներ չկան",
         addNotePlaceholder: "Ավելացնել նշում օգտատիրոջ մասին...",
         add: "Ավելացնել",
         lastSeen: "Վերջին տեսնված",

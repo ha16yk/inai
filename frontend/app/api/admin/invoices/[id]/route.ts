@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { isUuid, badRequest } from "@/lib/security/validate";
 
 function svc() {
   return createServerClient(
@@ -24,6 +25,12 @@ export async function PATCH(
   if (guard instanceof NextResponse) return guard;
 
   const { id } = await params;
+
+  // Reject a non-UUID id before it reaches PostgREST. Without this,
+
+  // App Router happily binds ids like "<uuid>.js".
+
+  if (!isUuid(id)) return badRequest("Invalid id");
   const body = await req.json() as Record<string, unknown>;
 
   const patch: Record<string, unknown> = {};

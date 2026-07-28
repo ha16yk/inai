@@ -48,7 +48,8 @@ export const metadata: Metadata = {
   creator: "InAi",
   openGraph: {
     type: "website",
-    locale: "en_US",
+    locale: "hy_AM",
+    alternateLocale: ["en_US", "ru_RU"],
     url: "https://inai.am",
     siteName: "InAi",
     title: "InAi — AI Solutions for Your Business",
@@ -86,7 +87,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
-      lang="en"
+      lang="hy"
       className={`${dmSans.variable} ${jetbrainsMono.variable} ${notoSansArmenian.variable}`}
       suppressHydrationWarning
     >

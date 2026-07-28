@@ -69,11 +69,34 @@ function hasMaliciousQuery(search: string): boolean {
   return false;
 }
 
+/**
+ * Paths where a middleware failure must NOT let the request through.
+ * Everything else (the public marketing site) still fails open, so a brief
+ * Supabase hiccup degrades the security layer instead of taking the site down.
+ */
+function isProtectedPath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/developer") ||
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/api/admin") ||
+    pathname.startsWith("/api/developer")
+  );
+}
+
 export async function middleware(request: NextRequest) {
   try {
     return await _middleware(request);
   } catch (err) {
     console.error("[middleware] unhandled error:", err);
+    const { pathname } = request.nextUrl;
+    const isMutation = !["GET", "HEAD", "OPTIONS"].includes(request.method.toUpperCase());
+    // Previously this returned NextResponse.next() unconditionally, so any
+    // throw — a missing env var, a network blip in auth.getUser() — silently
+    // disabled every gate below, including the /admin role check.
+    if (isProtectedPath(pathname) || (pathname.startsWith("/api/") && isMutation)) {
+      return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
+    }
     return NextResponse.next();
   }
 }
@@ -117,16 +140,24 @@ async function _middleware(request: NextRequest) {
   //   - GET/HEAD/OPTIONS                  (read-only, no CSRF risk)
   //   - /api/csrf                         (issuance endpoint)
   //   - /api/auth/*                       (Supabase auth callbacks/proxies)
-  //   - any path containing "/webhook"    (signature-verified by handler)
-  //   - requests with x-internal-token    (server-to-server back-channel)
+  //
+  // Two former exemptions were removed because both were bypasses with no
+  // consumer:
+  //   - `pathname.includes("/webhook")` matched a substring anywhere in the
+  //     path, and there is not a single webhook route in this app. Any route
+  //     with a dynamic segment could be handed the literal value "webhook" to
+  //     skip CSRF entirely.
+  //   - `!!request.headers.get("x-internal-token")` tested only that the
+  //     header was PRESENT — the value was never compared against anything.
+  //     Sending `x-internal-token: x` disabled CSRF on every mutating route.
+  //     Nothing inbound ever needed it; it was only ever sent outbound to the
+  //     (now retired) FastAPI backend.
   if (pathname.startsWith("/api/")) {
     const method = request.method.toUpperCase();
     const isMutation = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
     const csrfExempt =
       pathname === "/api/csrf" ||
-      pathname.startsWith("/api/auth/") ||
-      pathname.includes("/webhook") ||
-      !!request.headers.get("x-internal-token");
+      pathname.startsWith("/api/auth/");
     if (isMutation && !csrfExempt) {
       const header = request.headers.get("x-csrf-token");
       const cookie = request.cookies.get("csrf_token")?.value;
@@ -240,7 +271,9 @@ async function _middleware(request: NextRequest) {
   supabaseResponse.headers.set("X-Frame-Options", "DENY");
   supabaseResponse.headers.set("X-XSS-Protection", "1; mode=block");
   supabaseResponse.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  supabaseResponse.headers.set("Permissions-Policy", "camera=*, microphone=*, geolocation=(), payment=(), usb=()");
+  // `self`, not `*`: the voice demo needs camera/mic on our own origin, but
+  // `*` also handed them to any cross-origin iframe.
+  supabaseResponse.headers.set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()");
   supabaseResponse.headers.set("Cross-Origin-Opener-Policy", "same-origin");
 
   return supabaseResponse;
@@ -248,8 +281,18 @@ async function _middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Layer 31 — Run middleware on all routes (for suspicious path check)
-    // Exclude static assets and _next internals
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js)$).*)",
+    // Run middleware on everything except Next's own static output.
+    //
+    // The previous pattern also excluded `.*\.(svg|png|...|css|js)$`, and that
+    // alternative was NOT scoped under _next/ — so ANY path ending in one of
+    // those extensions skipped the whole middleware: no suspicious-path check,
+    // no rate limit, no CSRF, no session refresh, no role gate. App Router
+    // dynamic segments made it reachable on real endpoints, because
+    // /api/admin/solutions/<uuid>.js matches [id]/route.ts with the suffix
+    // swallowed into the id.
+    //
+    // Letting middleware run over /public assets costs a few milliseconds per
+    // asset and closes the bypass completely.
+    "/((?!_next/static|_next/image|favicon\\.ico).*)",
   ],
 };

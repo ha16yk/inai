@@ -6,7 +6,7 @@ import { clsx } from "clsx";
 const LANGS: { code: Lang; label: string }[] = [
   { code: "en", label: "EN" },
   { code: "ru", label: "RU" },
-  { code: "am", label: "ՀՅ" },
+  { code: "hy", label: "ՀՅ" },
 ];
 
 interface Props {

@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { isUuid, badRequest } from "@/lib/security/validate";
 
 function svc() {
   return createServerClient(
@@ -23,6 +24,12 @@ export async function GET(
   if (guard instanceof NextResponse) return guard;
 
   const { id } = await params;
+
+  // Reject a non-UUID id before it reaches PostgREST. Without this,
+
+  // App Router happily binds ids like "<uuid>.js".
+
+  if (!isUuid(id)) return badRequest("Invalid id");
   const db = svc();
 
   const { data, error } = await db
@@ -43,6 +50,12 @@ export async function POST(
   if (guard instanceof NextResponse) return guard;
 
   const { id } = await params;
+
+  // Reject a non-UUID id before it reaches PostgREST. Without this,
+
+  // App Router happily binds ids like "<uuid>.js".
+
+  if (!isUuid(id)) return badRequest("Invalid id");
   const db = svc();
 
   // Fetch assignment + solution name

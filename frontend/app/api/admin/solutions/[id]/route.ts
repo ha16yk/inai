@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { isUuid, badRequest } from "@/lib/security/validate";
 
 const VALID_CATEGORIES   = ["crm", "ai_agents", "automations", "computer_vision", "erp", "analytics"];
 const VALID_DEMO_TYPES   = ["voice", "crm", "cv", "automation", "erp", "analytics", ""];
@@ -28,6 +29,12 @@ export async function GET(
   if (guard instanceof NextResponse) return guard;
 
   const { id } = await params;
+
+  // Reject a non-UUID id before it reaches PostgREST. Without this,
+
+  // App Router happily binds ids like "<uuid>.js".
+
+  if (!isUuid(id)) return badRequest("Invalid id");
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
 
   const { data, error } = await svc()
@@ -47,6 +54,12 @@ export async function PATCH(
   if (guard instanceof NextResponse) return guard;
 
   const { id } = await params;
+
+  // Reject a non-UUID id before it reaches PostgREST. Without this,
+
+  // App Router happily binds ids like "<uuid>.js".
+
+  if (!isUuid(id)) return badRequest("Invalid id");
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
 
   let body: Record<string, unknown>;
@@ -123,6 +136,12 @@ export async function DELETE(
   if (guard instanceof NextResponse) return guard;
 
   const { id } = await params;
+
+  // Reject a non-UUID id before it reaches PostgREST. Without this,
+
+  // App Router happily binds ids like "<uuid>.js".
+
+  if (!isUuid(id)) return badRequest("Invalid id");
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
 
   const { error } = await svc().from("solutions").delete().eq("id", id);

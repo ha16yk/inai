@@ -1336,7 +1336,7 @@ export const en = {
         events: "events",
         noActivity: "No tracked activity yet",
         adminNotes: "Admin Notes",
-        noNotesYet: "",
+        noNotesYet: "No notes yet",
         addNotePlaceholder: "Add a note about this user...",
         add: "Add",
         lastSeen: "Last seen",
