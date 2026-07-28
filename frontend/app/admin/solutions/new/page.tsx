@@ -15,7 +15,7 @@ interface FormState {
   slug: string;
   category: string;
   title_en: string;
-  title_am: string;
+  title_hy: string;
   title_ru: string;
   short_desc_en: string;
   long_desc_en: string;
@@ -40,7 +40,7 @@ interface AssignState {
 
 const INITIAL: FormState = {
   slug: "", category: "crm",
-  title_en: "", title_am: "", title_ru: "",
+  title_en: "", title_hy: "", title_ru: "",
   short_desc_en: "", long_desc_en: "",
   industries: "",
   complexity_rating: 3,
@@ -179,7 +179,7 @@ export default function NewSolutionPage() {
           />
         </Row>
         <Row label="Title (AM)">
-          <input value={form.title_am} onChange={(e) => set("title_am", e.target.value)} className={inputCls} />
+          <input value={form.title_hy} onChange={(e) => set("title_hy", e.target.value)} className={inputCls} />
         </Row>
         <Row label="Title (RU)">
           <input value={form.title_ru} onChange={(e) => set("title_ru", e.target.value)} className={inputCls} />

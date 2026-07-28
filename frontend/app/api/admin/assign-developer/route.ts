@@ -58,7 +58,9 @@ export async function POST(req: NextRequest) {
 
   if (developer_id) {
     await svc.from("notifications").insert({
-      user_id: developer_id,
+      // `client_id` is the column, and it is NOT NULL — this insert used
+      // `user_id`, which does not exist, so the developer was never notified.
+      client_id: developer_id,
       type: "client_assigned",
       title: "New client assigned",
       body: "An admin assigned a new client to you.",

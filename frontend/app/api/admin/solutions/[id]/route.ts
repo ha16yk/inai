@@ -39,7 +39,7 @@ export async function GET(
 
   const { data, error } = await svc()
     .from("solutions")
-    .select("id, slug, category, title_en, title_am, title_ru, short_desc_en, long_desc_en, roi_estimate, pricing_tier, pricing_from, demo_type, complexity_rating, industries, is_featured, is_published, created_at")
+    .select("id, slug, category, title_en, title_hy, title_ru, short_desc_en, long_desc_en, roi_estimate, pricing_tier, pricing_from, demo_type, complexity_rating, industries, is_featured, is_published, created_at")
     .eq("id", id)
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: error.code === "PGRST116" ? 404 : 500 });
@@ -73,7 +73,7 @@ export async function PATCH(
     if (!v) return NextResponse.json({ error: "title_en cannot be empty" }, { status: 400 });
     patch.title_en = v;
   }
-  if (typeof body.title_am === "string") patch.title_am = body.title_am.trim();
+  if (typeof body.title_hy === "string") patch.title_hy = body.title_hy.trim();
   if (typeof body.title_ru === "string") patch.title_ru = body.title_ru.trim();
 
   if (typeof body.slug === "string") {

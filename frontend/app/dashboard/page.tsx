@@ -181,7 +181,7 @@ export default function DashboardPage() {
                 onClick={async () => {
                   if (!user) return;
                   const supabase = createClient();
-                  await supabase.rpc("mark_notifications_read", { p_client_id: user.id });
+                  await supabase.rpc("mark_notifications_read");
                   setNotifications([]);
                 }}
                 className="font-mono text-[9px] text-text-muted hover:text-cyan-primary transition-colors tracking-widest uppercase min-h-[36px] px-2"

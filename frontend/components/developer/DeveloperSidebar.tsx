@@ -67,13 +67,25 @@ export function DeveloperSidebar() {
       .is("read_at", null)
       .then(({ count }) => setAdminUnread(count ?? 0));
 
-    supabase
-      .from("support_messages")
-      .select("id", { count: "exact", head: true })
-      .eq("assigned_developer_id", user.id)
-      .eq("role", "client")
-      .is("read_at", null)
-      .then(({ count }) => setClientUnread(count ?? 0));
+    // `assigned_developer_id` is a column on profiles, not on
+    // support_messages, so filtering support_messages by it matched nothing
+    // and this badge silently read 0. Resolve the developer's clients first,
+    // then count their unread messages.
+    (async () => {
+      const { data: clients } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("assigned_developer_id", user.id);
+      const clientIds = (clients ?? []).map((c) => c.id);
+      if (clientIds.length === 0) { setClientUnread(0); return; }
+      const { count } = await supabase
+        .from("support_messages")
+        .select("id", { count: "exact", head: true })
+        .in("client_id", clientIds)
+        .eq("role", "client")
+        .is("read_at", null);
+      setClientUnread(count ?? 0);
+    })();
 
     const channel = supabase
       .channel(`dev_sidebar:${user.id}`)

@@ -108,9 +108,6 @@ export async function POST(req: NextRequest) {
       period_end,
       due_date,
       total_amd,
-      total: total_amd, // keep legacy column in sync
-      billing_period_start: period_start,
-      billing_period_end: period_end,
       status: status_val,
       line_items,
     })

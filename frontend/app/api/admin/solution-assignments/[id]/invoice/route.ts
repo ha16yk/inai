@@ -34,7 +34,7 @@ export async function GET(
 
   const { data, error } = await db
     .from("invoices")
-    .select("id, client_id, assignment_id, solution_name, amount, total, total_amd, currency, status, due_date, created_at")
+    .select("id, client_id, assignment_id, solution_name, total_amd, currency, status, due_date, created_at")
     .eq("assignment_id", id)
     .order("created_at", { ascending: false });
 
@@ -120,11 +120,8 @@ export async function POST(
       solution_name: solutionTitle,
       period_start,
       period_end,
-      billing_period_start: period_start,
-      billing_period_end: period_end,
       due_date,
       total_amd: amount,
-      total: amount, // legacy NOT NULL column from 005_billing.sql
       status: "sent",
     })
     .select()
