@@ -1,7 +1,8 @@
 # Known remaining work — updated 2026-07-29
 
 **Done since this list was written:** items 1 (solutions single source of
-truth), 2 (routes swallowing database errors) and 3 (rate limiting).
+truth), 2 (routes swallowing database errors), 3 (rate limiting) and
+4 (chat attachments expiring).
 Their entries below are kept, struck through, for the record.
 
 Recorded rather than quietly left. Ordered by what I would do next.
@@ -70,7 +71,7 @@ Also: every IP-keyed limit reads `x-forwarded-for` unconditionally, so a client
 can forge a fresh identity per request. Gate that on a `TRUST_PROXY_HEADERS`
 env var (already documented in `.env.example`, not yet consumed).
 
-## 4. Chat attachments still store expiring URLs
+## ~~4. Chat attachments still store expiring URLs~~ — DONE
 
 `app/api/chat/upload/route.ts` returns a 1-hour signed URL which is then
 persisted verbatim into `media_url` and re-rendered forever, across five API

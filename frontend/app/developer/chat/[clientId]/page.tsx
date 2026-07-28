@@ -218,7 +218,9 @@ export default function DeveloperChatPage({ params }: { params: Promise<{ client
     const res = await fetch("/api/chat/upload", { method: "POST", body: form });
     if (!res.ok) { setUploading(false); return; }
 
-    const { url, media_type } = await res.json() as { url: string; media_type: string };
+    // `url` is a short-lived preview for the optimistic bubble; `path` is what
+    // gets persisted. Posting the URL is what made attachments expire.
+    const { url, path, media_type } = await res.json() as { url: string; path: string; media_type: string };
 
     const optimistic: Message = {
       id: `opt-media-${Date.now()}`,
@@ -234,7 +236,7 @@ export default function DeveloperChatPage({ params }: { params: Promise<{ client
     const r = await fetch("/api/developer/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ client_id: clientId, media_url: url, media_type }),
+      body: JSON.stringify({ client_id: clientId, media_path: path, media_type }),
     });
     if (r.ok) {
       const data = await r.json() as Message;

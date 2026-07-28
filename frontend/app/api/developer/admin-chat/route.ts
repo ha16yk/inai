@@ -4,6 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { isOwnedPath, withSignedMedia } from "@/lib/storage/chat-media";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
@@ -55,7 +56,7 @@ export async function GET() {
     .eq("sender_role", "admin")
     .is("read_at", null);
 
-  return NextResponse.json(data ?? []);
+  return NextResponse.json(await withSignedMedia(db, data ?? []));
 }
 
 export async function POST(req: NextRequest) {
@@ -75,18 +76,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
   const content   = typeof body.content    === "string" ? body.content.trim().slice(0, 4000) : null;
-  const media_url  = typeof body.media_url  === "string" ? body.media_url.slice(0, 1000)        : null;
+  const media_path = typeof body.media_path === "string" ? body.media_path.slice(0, 500) : null;
+  // Uploads land under `${uploader id}/`, so a path outside the caller's own
+  // prefix references somebody else's file.
+  if (media_path && !isOwnedPath(media_path, user.id)) {
+    return NextResponse.json({ error: "Invalid media path" }, { status: 403 });
+  }
   const media_type = ["image", "file", "video"].includes(body.media_type as string)
     ? (body.media_type as string) : null;
 
-  if (!content && !media_url) return NextResponse.json({ error: "content or media_url required" }, { status: 400 });
+  if (!content && !media_path) return NextResponse.json({ error: "content or media_path required" }, { status: 400 });
 
   const { data, error } = await svc()
     .from("dev_messages")
-    .insert({ developer_id: user.id, sender_id: user.id, sender_role: "developer", content, media_url, media_type })
+    .insert({ developer_id: user.id, sender_id: user.id, sender_role: "developer", content, media_path, media_type })
     .select()
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  const [withUrl] = await withSignedMedia(svc(), [data]);
+  return NextResponse.json(withUrl);
 }

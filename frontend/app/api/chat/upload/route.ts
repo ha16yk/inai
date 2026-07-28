@@ -2,7 +2,9 @@
  * POST /api/chat/upload
  *
  * Uploads a file to the chat-media Supabase Storage bucket.
- * Returns the signed URL (valid 1 hour) for the uploaded file.
+ * Returns the storage `path` — that is what callers must persist. The `url` is
+ * a short-lived preview only; storing it is what made every attachment 404 an
+ * hour after upload.
  * Requires authentication.
  */
 
@@ -136,9 +138,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: uploadError.message }, { status: 500 });
   }
 
+  // `path` is what the caller must post back and what gets persisted. The URL
+  // below is short-lived and only for the optimistic preview before the message
+  // is sent — storing it would recreate the expiring-attachment bug.
   const { data: signedData, error: signedDataErr } = await svc.storage
     .from("chat-media")
-    .createSignedUrl(path, 3600);
+    .createSignedUrl(path, 300);
   if (signedDataErr) return NextResponse.json({ error: signedDataErr.message }, { status: 500 });
 
   return NextResponse.json({

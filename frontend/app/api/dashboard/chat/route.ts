@@ -6,6 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { isOwnedPath, withSignedMedia } from "@/lib/storage/chat-media";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
@@ -36,11 +37,15 @@ export async function GET() {
   const db = svc();
   const { data, error } = await db
     .from("support_messages")
-    .select("id, client_id, role, content, media_url, media_type, read_at, sender_id, created_at")
+    .select("id, client_id, role, content, media_url, media_path, media_type, read_at, sender_id, created_at")
     .eq("client_id", user.id)
     .order("created_at", { ascending: true })
     .limit(200);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  // Mint fresh signed URLs from the stored paths. Persisted URLs expire; paths
+  // do not.
+  const signed = await withSignedMedia(db, data ?? []);
 
   // Mark developer/agent messages as read
   void db
@@ -50,7 +55,7 @@ export async function GET() {
     .in("role", ["developer", "agent"])
     .is("read_at", null);
 
-  return NextResponse.json(data ?? []);
+  return NextResponse.json(signed);
 }
 
 export async function POST(req: NextRequest) {
@@ -70,19 +75,25 @@ export async function POST(req: NextRequest) {
   }
 
   const content   = typeof body.content   === "string" ? body.content.trim().slice(0, 4000) : null;
-  const media_url  = typeof body.media_url  === "string" ? body.media_url.slice(0, 1000) : null;
+  const media_path = typeof body.media_path === "string" ? body.media_path.slice(0, 500) : null;
   const media_type = ["image", "file", "video"].includes(body.media_type as string)
     ? (body.media_type as string) : null;
 
-  if (!content && !media_url) {
-    return NextResponse.json({ error: "content or media_url required" }, { status: 400 });
+  if (!content && !media_path) {
+    return NextResponse.json({ error: "content or media_path required" }, { status: 400 });
+  }
+  // The client used to be trusted to echo back any media string it liked. The
+  // upload route writes `${user.id}/<name>`, so anything outside the caller's
+  // own prefix is a reference to somebody else's file.
+  if (media_path && !isOwnedPath(media_path, user.id)) {
+    return NextResponse.json({ error: "Invalid media path" }, { status: 403 });
   }
 
   const db = svc();
   // Only include optional columns when they have values — avoids errors if older migrations
   // haven't added these columns yet.
   const payload: Record<string, unknown> = { client_id: user.id, role: "client", content };
-  if (media_url) payload.media_url = media_url;
+  if (media_path) payload.media_path = media_path;
   if (media_type) payload.media_type = media_type;
   // sender_id added by migration 020 — include only when column likely exists (non-null value is safe signal)
   payload.sender_id = user.id;
@@ -90,9 +101,10 @@ export async function POST(req: NextRequest) {
   const { data, error } = await db
     .from("support_messages")
     .insert(payload)
-    .select("id, client_id, role, content, media_url, media_type, read_at, sender_id, created_at")
+    .select("id, client_id, role, content, media_url, media_path, media_type, read_at, sender_id, created_at")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  const [withUrl] = await withSignedMedia(db, [data]);
+  return NextResponse.json(withUrl);
 }

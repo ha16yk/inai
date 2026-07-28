@@ -7,6 +7,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { isOwnedPath, withSignedMedia } from "@/lib/storage/chat-media";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
@@ -55,7 +56,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await svc
     .from("support_messages")
-    .select("id, client_id, role, content, media_url, media_type, read_at, sender_id, created_at")
+    .select("id, client_id, role, content, media_url, media_path, media_type, read_at, sender_id, created_at")
     .eq("client_id", clientId)
     .order("created_at", { ascending: true })
     .limit(200);
@@ -69,7 +70,7 @@ export async function GET(req: NextRequest) {
     .eq("role", "client")
     .is("read_at", null);
 
-  return NextResponse.json(data ?? []);
+  return NextResponse.json(await withSignedMedia(svc, data ?? []));
 }
 
 export async function POST(req: NextRequest) {
@@ -105,24 +106,30 @@ export async function POST(req: NextRequest) {
   if (!clientProfile) return NextResponse.json({ error: "Not assigned to this client" }, { status: 403 });
 
   const content   = typeof body.content   === "string" ? body.content.trim().slice(0, 4000) : null;
-  const media_url  = typeof body.media_url  === "string" ? body.media_url.slice(0, 1000) : null;
+  const media_path = typeof body.media_path === "string" ? body.media_path.slice(0, 500) : null;
+  // Uploads land under `${uploader id}/`, so a path outside the caller's own
+  // prefix references somebody else's file.
+  if (media_path && !isOwnedPath(media_path, user.id)) {
+    return NextResponse.json({ error: "Invalid media path" }, { status: 403 });
+  }
   const media_type = ["image", "file", "video"].includes(body.media_type as string)
     ? (body.media_type as string) : null;
 
-  if (!content && !media_url) {
-    return NextResponse.json({ error: "content or media_url required" }, { status: 400 });
+  if (!content && !media_path) {
+    return NextResponse.json({ error: "content or media_path required" }, { status: 400 });
   }
 
   const payload: Record<string, unknown> = { client_id: clientId, role: "developer", content, sender_id: user.id };
-  if (media_url) payload.media_url = media_url;
+  if (media_path) payload.media_path = media_path;
   if (media_type) payload.media_type = media_type;
 
   const { data, error } = await svc
     .from("support_messages")
     .insert(payload)
-    .select("id, client_id, role, content, media_url, media_type, read_at, sender_id, created_at")
+    .select("id, client_id, role, content, media_url, media_path, media_type, read_at, sender_id, created_at")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  const [withUrl] = await withSignedMedia(svc, [data]);
+  return NextResponse.json(withUrl);
 }

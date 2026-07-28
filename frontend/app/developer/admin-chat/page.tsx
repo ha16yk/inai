@@ -122,12 +122,14 @@ export default function DeveloperAdminChatPage() {
     form.append("file", file);
     const res = await fetch("/api/chat/upload", { method: "POST", body: form });
     if (!res.ok) { setUploading(false); return; }
-    const { url, media_type } = await res.json() as { url: string; media_type: string };
+    // `url` is a short-lived preview for the optimistic bubble; `path` is what
+    // gets persisted. Posting the URL is what made attachments expire.
+    const { url, path, media_type } = await res.json() as { url: string; path: string; media_type: string };
 
     const r = await fetch("/api/developer/admin-chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ media_url: url, media_type }),
+      body: JSON.stringify({ media_path: path, media_type }),
     });
     if (r.ok) {
       const m = await r.json() as Msg;
