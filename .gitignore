@@ -41,3 +41,12 @@ test-results/
 # Misc
 .vercel
 *.tsbuildinfo
+
+# AI tooling — kept on disk, not in the repo. These were 93% of tracked files
+# (~64 MB of ~70 MB), including multi-megabyte sample media from a vendored
+# third-party skills repo.
+claude skills/
+.claude/
+.claude-flow/
+graphify-out/
+.mcp.json
