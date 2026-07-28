@@ -88,9 +88,14 @@ export async function GET() {
       .select("id, title_en, slug")
       .eq("is_published", true)
       .limit(5),
-    db.from("page_events")
-      .select("page, solution_id")
-      .not("solution_id", "is", null)
+    // Solution page views come from analytics_events, which /api/track
+    // actually writes. This used to query a `page_events` table that no
+    // migration ever created and nothing ever populated, so "top solutions"
+    // was permanently all-zeros.
+    db.from("analytics_events")
+      .select("page")
+      .eq("event", "pageview")
+      .like("page", "/solutions/%")
       .gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString())
       .limit(1000),
     db.from("token_logs")
@@ -108,13 +113,15 @@ export async function GET() {
   const apiCostUSD    = (tokenCostRes.data ?? []).reduce((s, r) => s + (r.cost_estimate_usd ?? 0), 0);
   const apiCostAMD    = Math.round(apiCostUSD * 390);
 
-  // Top solutions by page views
+  // Top solutions by page views, counted by slug from the /solutions/<slug>
+  // path rather than by a solution_id column nothing ever wrote.
   const viewCounts: Record<string, number> = {};
   for (const ev of topPagesRes.data ?? []) {
-    if (ev.solution_id) viewCounts[ev.solution_id] = (viewCounts[ev.solution_id] ?? 0) + 1;
+    const slug = (ev.page ?? "").split("/solutions/")[1]?.split(/[/?#]/)[0];
+    if (slug) viewCounts[slug] = (viewCounts[slug] ?? 0) + 1;
   }
   const topSolutions = (solutionsRes.data ?? [])
-    .map(s => ({ name: s.title_en, views: viewCounts[s.id] ?? 0 }))
+    .map(s => ({ name: s.title_en, views: viewCounts[s.slug] ?? 0 }))
     .sort((a, b) => b.views - a.views)
     .slice(0, 5);
 

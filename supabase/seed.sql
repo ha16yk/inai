@@ -6,8 +6,8 @@
 
 INSERT INTO solutions (
   category, slug,
-  title_en, title_am, title_ru,
-  short_desc_en, short_desc_am, short_desc_ru,
+  title_en, title_hy, title_ru,
+  short_desc_en, short_desc_hy, short_desc_ru,
   industries, complexity_rating, pricing_tier, pricing_from, setup_days, demo_type,
   is_featured, is_published
 ) VALUES

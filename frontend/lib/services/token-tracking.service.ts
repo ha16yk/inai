@@ -134,12 +134,12 @@ export async function checkTokenLimit(userId: string): Promise<UsageCheck> {
       .select("total_tokens")
       .eq("user_id", userId)
       .eq("status", "success")
-      .gte("timestamp", startOfDay.toISOString()),
+      .gte("created_at", startOfDay.toISOString()),
     db.from("token_logs")
       .select("total_tokens")
       .eq("user_id", userId)
       .eq("status", "success")
-      .gte("timestamp", startOfMonth.toISOString()),
+      .gte("created_at", startOfMonth.toISOString()),
   ]);
 
   const usedToday = (dayRes.data ?? []).reduce((s, r) => s + (r.total_tokens ?? 0), 0);
@@ -183,24 +183,24 @@ export async function getTokenMetrics(days = 30) {
     db.from("token_logs").select("total_tokens, cost_estimate_usd").eq("status", "success"),
 
     // Today
-    db.from("token_logs").select("total_tokens").eq("status", "success").gte("timestamp", today.toISOString()),
+    db.from("token_logs").select("total_tokens").eq("status", "success").gte("created_at", today.toISOString()),
 
     // This month
-    db.from("token_logs").select("total_tokens, cost_estimate_usd").eq("status", "success").gte("timestamp", monthStart.toISOString()),
+    db.from("token_logs").select("total_tokens, cost_estimate_usd").eq("status", "success").gte("created_at", monthStart.toISOString()),
 
     // Top 10 users
     db.from("token_logs")
       .select("user_id, total_tokens")
       .eq("status", "success")
-      .gte("timestamp", since)
+      .gte("created_at", since)
       .not("user_id", "is", null),
 
     // Trend: last N days
     db.from("token_logs")
-      .select("timestamp, total_tokens")
+      .select("created_at, total_tokens")
       .eq("status", "success")
-      .gte("timestamp", since)
-      .order("timestamp", { ascending: true }),
+      .gte("created_at", since)
+      .order("created_at", { ascending: true }),
   ]);
 
   const totalTokens  = (allTime.data ?? []).reduce((s, r) => s + (r.total_tokens ?? 0), 0);
@@ -224,7 +224,7 @@ export async function getTokenMetrics(days = 30) {
   // Daily trend
   const dayMap = new Map<string, number>();
   (trend.data ?? []).forEach((r) => {
-    const day = r.timestamp.slice(0, 10);
+    const day = r.created_at.slice(0, 10);
     dayMap.set(day, (dayMap.get(day) ?? 0) + (r.total_tokens ?? 0));
   });
   const trendData = [...dayMap.entries()]
