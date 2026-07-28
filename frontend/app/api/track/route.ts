@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { ratelimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/security/client-ip";
 
 // ── Browser UA → simple device/browser labels ──────────────────────────────────
 function parseUA(ua: string): { device: "mobile" | "tablet" | "desktop"; browser: string } {
@@ -34,11 +35,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false }, { status: 413 });
   }
 
-  const ip =
-    req.headers.get("cf-connecting-ip") ??
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    req.headers.get("x-real-ip") ??
-    "unknown";
+  const ip = clientIp(req);
 
   if (!(await ratelimit("track", ip, { limit: 120, windowSec: 60 }))) {
     return NextResponse.json({ ok: false }, { status: 429 });

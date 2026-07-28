@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { ratelimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/security/client-ip";
 
 // Layer 2 — Distributed rate limiting via Upstash Redis (sliding window).
 // Falls back to per-instance memory if UPSTASH_REDIS_REST_URL is unset
@@ -104,10 +105,10 @@ export async function middleware(request: NextRequest) {
 async function _middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    request.headers.get("x-real-ip") ??
-    "unknown";
+  // Shared helper: only trusts the forwarded headers when a proxy we control
+  // is known to rewrite them (TRUST_PROXY_HEADERS). Otherwise a client just
+  // rotates the header and gets a fresh quota per request.
+  const ip = clientIp(request);
 
   // Layer 31 — Reject suspicious paths and query strings immediately
   if (isSuspiciousPath(pathname) || hasMaliciousQuery(request.nextUrl.search)) {

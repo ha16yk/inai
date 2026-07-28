@@ -55,6 +55,7 @@ export async function GET() {
 
 // Layer 14 — Rate limit error reports to prevent log flooding / DoS.
 import { ratelimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/security/client-ip";
 
 // POST — called by ErrorBoundary / frontend, no auth required
 export async function POST(req: NextRequest) {
@@ -65,8 +66,8 @@ export async function POST(req: NextRequest) {
   }
 
   // Layer 14 — Rate limit
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  if (!(await ratelimit("errors", ip, { limit: 20, windowSec: 60 }))) {
+  const ip = clientIp(req);
+  if (!(await ratelimit("errors", ip, { limit: 20, windowSec: 60, failClosed: true }))) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
 

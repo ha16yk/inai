@@ -1,8 +1,12 @@
-# Known remaining work — 2026-07-28
+# Known remaining work — updated 2026-07-29
+
+**Done since this list was written:** items 1 (solutions single source of
+truth), 2 (routes swallowing database errors) and 3 (rate limiting).
+Their entries below are kept, struck through, for the record.
 
 Recorded rather than quietly left. Ordered by what I would do next.
 
-## 1. Solutions: still two sources of truth (highest priority)
+## ~~1. Solutions: still two sources of truth (highest priority)~~ — DONE
 
 The database is seeded with **73** solutions. The public pages still render
 `frontend/lib/data/solutions.ts`, which has **6**. `lib/data/solutions.server.ts`
@@ -37,7 +41,7 @@ Also still wrong: `app/(public)/solutions/layout.tsx` claims "79 solutions" and
 `app/(public)/roadmap/page.tsx` claims 73 in hardcoded copy. Both should be
 computed with `countPublishedSolutions()`.
 
-## 2. Routes that return `[]` with HTTP 200 on a database error
+## ~~2. Routes that return `[]` with HTTP 200 on a database error~~ — DONE
 
 55 query sites across 35 route files destructure only `data` and never inspect
 `error`. An admin page then shows "no data" instead of an error, which is
@@ -49,7 +53,7 @@ Not done here because it is a 55-site mechanical sweep with real regression
 risk, and the schema/code checker now covers the specific failure it was
 hiding.
 
-## 3. Rate limiting is still effectively off
+## ~~3. Rate limiting is still effectively off~~ — DONE
 
 `lib/rate-limit.ts` falls back to a per-instance in-memory map when no Upstash
 credentials are set, and fails **open** when the store throws. Only 9 of 69

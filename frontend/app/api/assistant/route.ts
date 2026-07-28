@@ -159,6 +159,7 @@ async function callOpenRouter(messages: ChatTurn[], apiKey: string): Promise<str
 
 /* ── Rate limiting (per IP, 20 req / 60s) — Upstash sliding window ── */
 import { ratelimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/security/client-ip";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -173,7 +174,7 @@ export async function POST(req: NextRequest) {
   }
 
   /* IP rate limit */
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const ip = clientIp(req);
   if (!(await ratelimit("assistant", ip, { limit: 20, windowSec: 60 }))) {
     return new NextResponse("Too many requests", {
       status: 429,

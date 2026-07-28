@@ -24,6 +24,7 @@ const AGENT_MAP: Record<string, string | undefined> = {
 
 // Rate limit: 5 calls/hour per IP (Retell calls are expensive) — Upstash
 import { ratelimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/security/client-ip";
 
 export async function POST(req: NextRequest) {
   // Body size limit (1 KB is more than enough for agentType)
@@ -33,10 +34,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Rate limit by IP before doing anything expensive
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    req.headers.get("x-real-ip") ??
-    "unknown";
+  const ip = clientIp(req);
   if (!(await ratelimit("retell", ip, { limit: 5, windowSec: 3600 }))) {
     return NextResponse.json(
       { error: "Too many calls. Please wait an hour before trying again." },

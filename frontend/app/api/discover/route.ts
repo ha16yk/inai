@@ -30,6 +30,7 @@ function svc() {
 }
 
 import { ratelimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/security/client-ip";
 
 export async function POST(req: NextRequest) {
   const cl = req.headers.get("content-length");
@@ -37,10 +38,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Payload too large" }, { status: 413 });
   }
 
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    req.headers.get("x-real-ip") ??
-    "unknown";
+  const ip = clientIp(req);
   if (!(await ratelimit("discover", ip, { limit: 10, windowSec: 3600 }))) {
     return new NextResponse("Too many requests", {
       status: 429,

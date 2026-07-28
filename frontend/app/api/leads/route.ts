@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { after } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { ratelimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/security/client-ip";
 import {
   scoreLead,
   statusForScore,
@@ -27,11 +28,8 @@ export async function POST(req: NextRequest) {
   }
 
   // Layer 2 — Rate limit by IP before doing any work
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    req.headers.get("x-real-ip") ??
-    "unknown";
-  if (!(await ratelimit("leads", ip, { limit: 10, windowSec: 3600 }))) {
+  const ip = clientIp(req);
+  if (!(await ratelimit("leads", ip, { limit: 10, windowSec: 3600, failClosed: true }))) {
     return new NextResponse("Too many requests", {
       status: 429,
       headers: { "Retry-After": "3600", "Content-Type": "text/plain" },

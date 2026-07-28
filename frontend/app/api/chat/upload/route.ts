@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { randomBytes } from "crypto";
+import { ratelimit } from "@/lib/rate-limit";
 
 // Layer 18 — Strict whitelist of allowed file extensions and MIME types.
 // Double-extensions (.php.jpg) are blocked because we only take the last segment.
@@ -78,6 +79,12 @@ export async function POST(req: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  // This endpoint accepts 10 MB per call and had no limit at all. Keyed on the
+  // user id, which cannot be forged and does not collide behind NAT.
+  if (!(await ratelimit("chat-upload", user.id, { limit: 20, windowSec: 3600 }))) {
+    return NextResponse.json({ error: "Too many uploads" }, { status: 429 });
+  }
 
   const formData = await req.formData();
   const file = formData.get("file") as File | null;
