@@ -148,12 +148,13 @@ export async function POST(req: NextRequest) {
   const db = svc(cookieStore);
 
   // Load recent conversation history (last 20 messages)
-  const { data: history } = await db
+  const { data: history, error: historyErr } = await db
     .from("support_messages")
     .select("role, content")
     .eq("client_id", user.id)
     .order("created_at", { ascending: false })
     .limit(20);
+  if (historyErr) return NextResponse.json({ error: historyErr.message }, { status: 500 });
 
   const historyMessages = (history ?? [])
     .reverse()

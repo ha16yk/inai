@@ -39,12 +39,13 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const db = svc();
-  const { data } = await db
+  const { data, error } = await db
     .from("dev_messages")
     .select("id, developer_id, sender_role, content, read_at, created_at")
     .eq("developer_id", user.id)
     .order("created_at", { ascending: true })
     .limit(200);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   // Mark admin messages as read
   void db

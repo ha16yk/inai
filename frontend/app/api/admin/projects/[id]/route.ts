@@ -62,11 +62,12 @@ export async function PATCH(
   const db = svc();
 
   // Capture prior stage to detect transitions
-  const { data: prior } = await db
+  const { data: prior, error: priorErr } = await db
     .from("projects")
     .select("stage, client_id, solution_name")
     .eq("id", id)
     .maybeSingle();
+  if (priorErr) return NextResponse.json({ error: priorErr.message }, { status: 500 });
 
   const { data, error } = await db
     .from("projects")

@@ -22,11 +22,12 @@ export async function GET() {
   const guard = await requireDeveloper();
   if (guard instanceof NextResponse) return guard;
 
-  const { data } = await svc()
+  const { data, error } = await svc()
     .from("developer_tasks")
     .select("id, developer_id, assigned_by, title, description, status, priority, due_date, created_at")
     .eq("developer_id", guard.userId)
     .order("created_at", { ascending: false });
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   const response = NextResponse.json(data ?? []);
   response.headers.set("Cache-Control", "private, max-age=20, stale-while-revalidate=40");

@@ -43,7 +43,8 @@ export async function POST(req: NextRequest) {
 
   // Verify developer exists and has developer role (if not null)
   if (developer_id) {
-    const { data: dev } = await svc.from("profiles").select("role").eq("id", developer_id).single();
+    const { data: dev, error: devErr } = await svc.from("profiles").select("role").eq("id", developer_id).single();
+    if (devErr) return NextResponse.json({ error: devErr.message }, { status: 500 });
     if (!dev || dev.role !== "developer") {
       return NextResponse.json({ error: "User is not a developer" }, { status: 400 });
     }

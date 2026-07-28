@@ -25,11 +25,12 @@ export async function GET(req: NextRequest) {
 
   const db = svc();
 
-  const { data: profile } = await db
+  const { data: profile, error: profileErr } = await db
     .from("profiles")
     .select("role")
     .eq("id", user.id)
     .single();
+  if (profileErr) return NextResponse.json({ error: profileErr.message }, { status: 500 });
 
   if (!profile || !["developer", "admin"].includes(profile.role as string)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -40,12 +41,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "project_id required" }, { status: 400 });
   }
 
-  const { data: project } = await db
+  const { data: project, error: projectErr } = await db
     .from("projects")
     .select("id")
     .eq("id", projectId)
     .eq("developer_id", user.id)
     .maybeSingle();
+  if (projectErr) return NextResponse.json({ error: projectErr.message }, { status: 500 });
 
   if (!project) {
     return NextResponse.json({ error: "Project not found" }, { status: 404 });

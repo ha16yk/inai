@@ -18,7 +18,10 @@ export async function GET() {
     const users: Array<{ id: string; email?: string }> = [];
     let page = 1;
     while (true) {
-      const { data } = await svc.auth.admin.listUsers({ perPage: 1000, page });
+      const { data, error } = await svc.auth.admin.listUsers({ perPage: 1000, page });
+      // Inside a helper that returns an array — surface the failure to the
+      // handler rather than smuggling a Response out of it.
+      if (error) throw new Error(`listUsers failed: ${error.message}`);
       const batch = data?.users ?? [];
       users.push(...batch);
       if (batch.length < 1000) break;

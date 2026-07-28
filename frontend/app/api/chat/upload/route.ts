@@ -129,9 +129,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: uploadError.message }, { status: 500 });
   }
 
-  const { data: signedData } = await svc.storage
+  const { data: signedData, error: signedDataErr } = await svc.storage
     .from("chat-media")
     .createSignedUrl(path, 3600);
+  if (signedDataErr) return NextResponse.json({ error: signedDataErr.message }, { status: 500 });
 
   return NextResponse.json({
     url: signedData?.signedUrl ?? null,

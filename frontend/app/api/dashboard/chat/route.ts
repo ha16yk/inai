@@ -34,12 +34,13 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const db = svc();
-  const { data } = await db
+  const { data, error } = await db
     .from("support_messages")
     .select("id, client_id, role, content, media_url, media_type, read_at, sender_id, created_at")
     .eq("client_id", user.id)
     .order("created_at", { ascending: true })
     .limit(200);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   // Mark developer/agent messages as read
   void db

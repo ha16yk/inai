@@ -58,11 +58,12 @@ export async function PATCH(
   const db = svc();
 
   // Capture prior status so we can notify only on transitions
-  const { data: prior } = await db
+  const { data: prior, error: priorErr } = await db
     .from("invoices")
     .select("status, client_id, total_amd")
     .eq("id", id)
     .maybeSingle();
+  if (priorErr) return NextResponse.json({ error: priorErr.message }, { status: 500 });
 
   const { data, error } = await db
     .from("invoices")

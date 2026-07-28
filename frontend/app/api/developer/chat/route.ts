@@ -44,20 +44,22 @@ export async function GET(req: NextRequest) {
   }
 
   // Verify developer is assigned to this client
-  const { data: clientProfile } = await svc
+  const { data: clientProfile, error: clientProfileErr } = await svc
     .from("profiles")
     .select("id")
     .eq("id", clientId)
     .eq("assigned_developer_id", user.id)
     .single();
+  if (clientProfileErr) return NextResponse.json({ error: clientProfileErr.message }, { status: 500 });
   if (!clientProfile) return NextResponse.json({ error: "Not assigned to this client" }, { status: 403 });
 
-  const { data } = await svc
+  const { data, error } = await svc
     .from("support_messages")
     .select("id, client_id, role, content, media_url, media_type, read_at, sender_id, created_at")
     .eq("client_id", clientId)
     .order("created_at", { ascending: true })
     .limit(200);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   // Mark client messages as read
   void svc
@@ -93,12 +95,13 @@ export async function POST(req: NextRequest) {
   }
 
   // Verify developer is assigned to this client
-  const { data: clientProfile } = await svc
+  const { data: clientProfile, error: clientProfileErr } = await svc
     .from("profiles")
     .select("id")
     .eq("id", clientId)
     .eq("assigned_developer_id", user.id)
     .single();
+  if (clientProfileErr) return NextResponse.json({ error: clientProfileErr.message }, { status: 500 });
   if (!clientProfile) return NextResponse.json({ error: "Not assigned to this client" }, { status: 403 });
 
   const content   = typeof body.content   === "string" ? body.content.trim().slice(0, 4000) : null;

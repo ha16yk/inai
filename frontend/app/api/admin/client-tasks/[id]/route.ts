@@ -70,7 +70,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const devIdStr = allowed.developer_id as string;
     const clientIdStr = data.client_id as string;
 
-    const { data: devProfile } = await db.from("profiles").select("full_name").eq("id", devIdStr).single();
+    const { data: devProfile, error: devProfileErr } = await db.from("profiles").select("full_name").eq("id", devIdStr).single();
+    if (devProfileErr) return NextResponse.json({ error: devProfileErr.message }, { status: 500 });
     const devName = devProfile?.full_name ?? "A developer";
 
     await Promise.all([

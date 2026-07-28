@@ -64,11 +64,12 @@ export async function POST(
   const db = svc();
 
   // Verify the invoice belongs to this client and is in a payable state
-  const { data: invoice } = await db
+  const { data: invoice, error: invoiceErr } = await db
     .from("invoices")
     .select("id, client_id, status")
     .eq("id", id)
     .single();
+  if (invoiceErr) return NextResponse.json({ error: invoiceErr.message }, { status: 500 });
 
   if (!invoice || invoice.client_id !== user.id) {
     return NextResponse.json({ detail: "Invoice not found" }, { status: 404 });

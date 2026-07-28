@@ -171,7 +171,8 @@ export async function POST(req: NextRequest) {
   };
   if (user) {
     leadData.user_id = user.id;
-    const { data: existing } = await db.from("leads").select("id").eq("user_id", user.id).maybeSingle();
+    const { data: existing, error: existingErr } = await db.from("leads").select("id").eq("user_id", user.id).maybeSingle();
+    if (existingErr) return NextResponse.json({ error: existingErr.message }, { status: 500 });
     if (existing) {
       await db.from("leads").update(leadData).eq("id", existing.id);
     } else {

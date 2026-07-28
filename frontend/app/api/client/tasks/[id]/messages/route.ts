@@ -32,14 +32,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const db = await svc();
   // Verify this task belongs to this client
-  const { data: task } = await db.from("client_tasks").select("id").eq("id", id).eq("client_id", user.id).single();
+  const { data: task, error: taskErr } = await db.from("client_tasks").select("id").eq("id", id).eq("client_id", user.id).single();
+  if (taskErr) return NextResponse.json({ error: taskErr.message }, { status: 500 });
   if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const { data } = await db
+  const { data, error } = await db
     .from("task_messages")
     .select("id, sender_role, content, created_at, profiles!sender_id(full_name)")
     .eq("task_id", id)
     .order("created_at", { ascending: true });
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json(data ?? []);
 }
 
@@ -56,7 +58,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid" }, { status: 400 });
 
   const db = await svc();
-  const { data: task } = await db.from("client_tasks").select("id").eq("id", id).eq("client_id", user.id).single();
+  const { data: task, error: taskErr } = await db.from("client_tasks").select("id").eq("id", id).eq("client_id", user.id).single();
+  if (taskErr) return NextResponse.json({ error: taskErr.message }, { status: 500 });
   if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   let body: Record<string, unknown>;

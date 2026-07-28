@@ -86,7 +86,8 @@ export async function POST(req: NextRequest) {
   // Fetch solution title for project name
   let solution_title = "";
   if (create_project) {
-    const { data: sol } = await db.from("solutions").select("title_en").eq("id", solution_id).single();
+    const { data: sol, error: solErr } = await db.from("solutions").select("title_en").eq("id", solution_id).single();
+    if (solErr) return NextResponse.json({ error: solErr.message }, { status: 500 });
     solution_title = sol?.title_en ?? "New Project";
   }
 

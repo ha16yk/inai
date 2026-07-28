@@ -25,12 +25,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ dev
   if (!UUID_RE.test(devId)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
   const db = svc();
-  const { data } = await db
+  const { data, error } = await db
     .from("dev_messages")
     .select("id, developer_id, sender_role, content, read_at, created_at")
     .eq("developer_id", devId)
     .order("created_at", { ascending: true })
     .limit(200);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   // Mark developer messages as read by admin
   void db

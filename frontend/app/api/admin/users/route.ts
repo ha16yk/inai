@@ -28,11 +28,12 @@ export async function GET() {
     { cookies: { getAll: () => [], setAll: () => {} } },
   );
 
-  const { data: callerProfile } = await svc
+  const { data: callerProfile, error: callerProfileErr } = await svc
     .from("profiles")
     .select("id, role")
     .eq("id", user.id)
     .single();
+  if (callerProfileErr) return NextResponse.json({ error: callerProfileErr.message }, { status: 500 });
 
   // Source of truth: profiles.role only. user_metadata is client-writable
   // (supabase.auth.updateUser({ data: { role: "admin" } })) so it must NEVER
@@ -70,7 +71,8 @@ export async function GET() {
 
   const authMap: Record<string, AuthUser> = {};
   try {
-    const { data: authData } = await svc.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    const { data: authData, error: authDataErr } = await svc.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    if (authDataErr) return NextResponse.json({ error: authDataErr.message }, { status: 500 });
     for (const u of (authData?.users ?? [])) {
       authMap[u.id] = u as AuthUser;
     }
@@ -161,7 +163,8 @@ export async function POST(req: NextRequest) {
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     { cookies: { getAll: () => [], setAll: () => {} } },
   );
-  const { data: callerProfile } = await svc.from("profiles").select("role").eq("id", user.id).single();
+  const { data: callerProfile, error: callerProfileErr } = await svc.from("profiles").select("role").eq("id", user.id).single();
+  if (callerProfileErr) return NextResponse.json({ error: callerProfileErr.message }, { status: 500 });
   if (callerProfile?.role !== "admin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

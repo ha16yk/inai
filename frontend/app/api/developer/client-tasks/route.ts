@@ -92,12 +92,13 @@ export async function POST(req: NextRequest) {
   const db = svc();
 
   // Verify client is assigned to this developer
-  const { data: clientProfile } = await db
+  const { data: clientProfile, error: clientProfileErr } = await db
     .from("profiles")
     .select("id")
     .eq("id", clientId)
     .eq("assigned_developer_id", user.id)
     .single();
+  if (clientProfileErr) return NextResponse.json({ error: clientProfileErr.message }, { status: 500 });
   if (!clientProfile) return NextResponse.json({ error: "Client not assigned to you" }, { status: 403 });
 
   const record = {
@@ -148,12 +149,13 @@ export async function PATCH(req: NextRequest) {
 
   const db = svc();
   // Verify task is assigned to this developer
-  const { data: task } = await db
+  const { data: task, error: taskErr } = await db
     .from("client_tasks")
     .select("id")
     .eq("id", id)
     .eq("developer_id", user.id)
     .single();
+  if (taskErr) return NextResponse.json({ error: taskErr.message }, { status: 500 });
   if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const { error } = await db

@@ -27,11 +27,12 @@ export async function GET() {
     { cookies: { getAll: () => [], setAll: () => {} } },
   );
 
-  const { data: profile } = await svc
+  const { data: profile, error: profileErr } = await svc
     .from("profiles")
     .select("assigned_developer_id, developer:profiles!assigned_developer_id(id, full_name)")
     .eq("id", user.id)
     .single();
+  if (profileErr) return NextResponse.json({ error: profileErr.message }, { status: 500 });
 
   if (!profile?.assigned_developer_id) return NextResponse.json(null);
   return NextResponse.json((profile as unknown as { developer: unknown }).developer ?? null);

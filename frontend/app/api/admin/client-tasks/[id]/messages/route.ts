@@ -19,11 +19,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
   const db = svc();
-  const { data } = await db
+  const { data, error } = await db
     .from("task_messages")
     .select("*, profiles!sender_id(full_name)")
     .eq("task_id", id)
     .order("created_at", { ascending: true });
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json(data ?? []);
 }
 

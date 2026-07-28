@@ -71,11 +71,12 @@ export async function POST(req: NextRequest) {
   );
 
   // Layer 33 — Duplicate email guard: silently succeed to avoid email enumeration
-  const { data: existing } = await supabase
+  const { data: existing, error: existingErr } = await supabase
     .from("leads")
     .select("id")
     .eq("email", email)
     .maybeSingle();
+  if (existingErr) return NextResponse.json({ error: existingErr.message }, { status: 500 });
   if (existing) {
     return NextResponse.json({ ok: true });
   }
@@ -105,11 +106,12 @@ export async function POST(req: NextRequest) {
   const leadId = inserted.id;
   after(async () => {
     try {
-      const { data: lead } = await supabase
+      const { data: lead, error: leadErr } = await supabase
         .from("leads")
         .select("industry, company_size, budget_range, problem_description, urgency, ai_experience")
         .eq("id", leadId)
         .maybeSingle();
+      if (leadErr) { console.error("[leads] could not re-read lead:", leadErr.message); return; }
       if (!lead) return;
 
       const scored = await scoreLead(lead);

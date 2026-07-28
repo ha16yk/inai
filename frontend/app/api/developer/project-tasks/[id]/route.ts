@@ -30,11 +30,12 @@ export async function PATCH(
 
   const db = svc();
 
-  const { data: profile } = await db
+  const { data: profile, error: profileErr } = await db
     .from("profiles")
     .select("role")
     .eq("id", user.id)
     .single();
+  if (profileErr) return NextResponse.json({ error: profileErr.message }, { status: 500 });
 
   if (!profile || !["developer", "admin"].includes(profile.role as string)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -48,20 +49,22 @@ export async function PATCH(
     return NextResponse.json({ error: "Payload too large" }, { status: 413 });
   }
 
-  const { data: task } = await db
+  const { data: task, error: taskErr } = await db
     .from("tasks")
     .select("id, project_id")
     .eq("id", id)
     .maybeSingle();
+  if (taskErr) return NextResponse.json({ error: taskErr.message }, { status: 500 });
 
   if (!task) return NextResponse.json({ error: "Task not found" }, { status: 404 });
 
-  const { data: project } = await db
+  const { data: project, error: projectErr } = await db
     .from("projects")
     .select("id")
     .eq("id", task.project_id)
     .eq("developer_id", user.id)
     .maybeSingle();
+  if (projectErr) return NextResponse.json({ error: projectErr.message }, { status: 500 });
 
   if (!project) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
 

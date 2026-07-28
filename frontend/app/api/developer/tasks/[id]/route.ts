@@ -52,7 +52,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
   const db = svc();
-  const { data: task } = await db.from("developer_tasks").select("id").eq("id", id).eq("developer_id", user.id).single();
+  const { data: task, error: taskErr } = await db.from("developer_tasks").select("id").eq("id", id).eq("developer_id", user.id).single();
+  if (taskErr) return NextResponse.json({ error: taskErr.message }, { status: 500 });
   if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   let body: Record<string, unknown>;
@@ -81,7 +82,8 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
   const db = svc();
-  const { data: task } = await db.from("developer_tasks").select("id").eq("id", id).eq("developer_id", user.id).single();
+  const { data: task, error: taskErr } = await db.from("developer_tasks").select("id").eq("id", id).eq("developer_id", user.id).single();
+  if (taskErr) return NextResponse.json({ error: taskErr.message }, { status: 500 });
   if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const { error } = await db.from("developer_tasks").delete().eq("id", id);

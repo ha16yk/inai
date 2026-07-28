@@ -29,11 +29,12 @@ export async function GET() {
     { cookies: { getAll: () => [], setAll: () => {} } },
   );
 
-  const { data: profile } = await serviceClient
+  const { data: profile, error: profileErr } = await serviceClient
     .from("profiles")
     .select("role")
     .eq("id", user.id)
     .single();
+  if (profileErr) return NextResponse.json({ error: profileErr.message }, { status: 500 });
 
   const role = profile?.role ?? null;
   _cache.set(user.id, { role, expiresAt: Date.now() + 60_000 });

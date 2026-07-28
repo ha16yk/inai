@@ -44,12 +44,13 @@ export async function POST(
   const feedback = typeof body.feedback === "string" ? body.feedback.trim().slice(0, 500) || undefined : undefined;
 
   // Only allow the owning client to approve their own project
-  const { data: project } = await supabase
+  const { data: project, error: projectErr } = await supabase
     .from("projects")
     .select("id, stage, client_id")
     .eq("id", projectId)
     .eq("client_id", user.id)
     .single();
+  if (projectErr) return NextResponse.json({ error: projectErr.message }, { status: 500 });
 
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
   if (project.stage !== "client_review") {
