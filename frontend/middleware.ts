@@ -2,37 +2,72 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { ratelimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/security/client-ip";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 // Layer 2 — Distributed rate limiting via Upstash Redis (sliding window).
 // Falls back to per-instance memory if UPSTASH_REDIS_REST_URL is unset
 // (local dev). See lib/rate-limit.ts.
 
 // ── Role lookup (service role bypasses RLS) ──────────────────────────────────
-// In-memory cache: avoids DB query on every middleware invocation.
-// TTL 60s — role changes take effect within a minute.
-const _roleCache = new Map<string, { role: string | null; expiresAt: number }>();
+// Deliberately UNCACHED. This one query answers both "what may this user do"
+// and "does this account still exist", and the second question cannot be
+// answered from a stale cache: a 60s cache meant a deleted account kept a
+// live session for up to a minute. It costs ~5ms against Postgres, only on
+// authenticated requests — the gotrue call it replaced cost ~100ms on every
+// request, so this is still ~20x cheaper than what was here before.
+type RoleLookup =
+  | { status: "ok"; role: string | null }
+  /** The query succeeded and the profile row does not exist — deleted user. */
+  | { status: "missing" }
+  /** The lookup itself failed; says nothing about the user. */
+  | { status: "error" };
 
-async function getUserRole(userId: string): Promise<string | null> {
-  const cached = _roleCache.get(userId);
-  if (cached && Date.now() < cached.expiresAt) return cached.role;
-
+async function getUserRole(userId: string): Promise<RoleLookup> {
   try {
     const serviceClient = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
       { cookies: { getAll: () => [], setAll: () => {} } },
     );
-    const { data } = await serviceClient
+    const { data, error } = await serviceClient
       .from("profiles")
       .select("role")
       .eq("id", userId)
-      .single();
-    const role = data?.role ?? null;
-    _roleCache.set(userId, { role, expiresAt: Date.now() + 60_000 });
-    return role;
+      .maybeSingle();
+
+    // "no row" and "the query blew up" must not collapse into the same null:
+    // one means the account is gone, the other means the database hiccuped,
+    // and signing users out on a hiccup would be its own outage.
+    if (error) return { status: "error" };
+
+    return data ? { status: "ok", role: data.role ?? null } : { status: "missing" };
   } catch {
-    return null;
+    return { status: "error" };
   }
+}
+
+/** The role for gate decisions; a failed lookup must not read as a role. */
+function roleOf(lookup: RoleLookup): string | null {
+  return lookup.status === "ok" ? lookup.role : null;
+}
+
+/**
+ * A locally verified JWT proves the token was signed and is unexpired — it
+ * cannot know the account was deleted, which gotrue's getUser() used to catch.
+ * The profiles row is the durable signal (ON DELETE CASCADE from auth.users),
+ * so a verified token with no profile means: drop the session here.
+ */
+function signOutResponse(request: NextRequest, destination: string): NextResponse {
+  const url = request.nextUrl.clone();
+  url.pathname = destination;
+  url.search = "";
+  const response = NextResponse.redirect(url);
+  for (const cookie of request.cookies.getAll()) {
+    if (/^sb-[^=]*-auth-token(\.\d+)?$/.test(cookie.name)) {
+      response.cookies.set(cookie.name, "", { maxAge: 0, path: "/" });
+    }
+  }
+  return response;
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -191,24 +226,49 @@ async function _middleware(request: NextRequest) {
 
   let supabaseResponse = NextResponse.next({ request });
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() { return request.cookies.getAll(); },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          supabaseResponse = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options),
-          );
-        },
-      },
-    },
-  );
+  // Identify the caller. The fast path verifies the JWT locally (<1ms); the
+  // gotrue round-trip (~100ms per request) is paid only when the token is
+  // absent-but-cookied, invalid, or inside its final minute — i.e. exactly
+  // when a session refresh (with its Set-Cookie write-back) might be needed.
+  // Revocation trade-off documented in lib/auth/verify-session.ts.
+  let user: { id: string } | null = null;
+  const allCookies = request.cookies.getAll();
+  const hasAuthCookie = allCookies.some((c) => /^sb-[^=]*-auth-token/.test(c.name));
 
-  const { data: { user } } = await supabase.auth.getUser();
+  if (hasAuthCookie) {
+    const verified = await verifySessionFromCookies(allCookies);
+    if (verified && verified.exp - Date.now() / 1000 > 60) {
+      user = { id: verified.userId };
+    } else {
+      const supabase = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          cookies: {
+            getAll() { return request.cookies.getAll(); },
+            setAll(cookiesToSet) {
+              cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+              supabaseResponse = NextResponse.next({ request });
+              cookiesToSet.forEach(({ name, value, options }) =>
+                supabaseResponse.cookies.set(name, value, options),
+              );
+            },
+          },
+        },
+      );
+      const { data } = await supabase.auth.getUser();
+      user = data.user;
+    }
+  }
+
+  // A verified token whose account no longer exists: end the session before
+  // any route gate gets to interpret a missing profile as a plain client.
+  if (user) {
+    const lookup = await getUserRole(user.id);
+    if (lookup.status === "missing") {
+      return signOutResponse(request, "/auth/signin");
+    }
+  }
 
   // ── Layer 2b: /dashboard — clients only ──────────────────────────────────
   if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
@@ -218,7 +278,7 @@ async function _middleware(request: NextRequest) {
       url.searchParams.set("next", pathname);
       return NextResponse.redirect(url);
     }
-    const role = await getUserRole(user.id);
+    const role = roleOf(await getUserRole(user.id));
     if (role === "admin") {
       const url = request.nextUrl.clone();
       url.pathname = "/admin";
@@ -233,7 +293,7 @@ async function _middleware(request: NextRequest) {
 
   // ── Layer 2c: Auth pages — redirect already-logged-in users ──────────────
   if ((pathname === "/auth/signin" || pathname === "/auth/signup") && user) {
-    const role = await getUserRole(user.id);
+    const role = roleOf(await getUserRole(user.id));
     const url = request.nextUrl.clone();
     url.pathname = role === "admin" ? "/admin" : role === "developer" ? "/developer" : "/dashboard";
     return NextResponse.redirect(url);
@@ -246,7 +306,7 @@ async function _middleware(request: NextRequest) {
       url.pathname = "/auth/signin";
       return NextResponse.redirect(url);
     }
-    const role = await getUserRole(user.id);
+    const role = roleOf(await getUserRole(user.id));
     if (role === "admin") {
       const url = request.nextUrl.clone();
       url.pathname = "/admin";
@@ -269,12 +329,38 @@ async function _middleware(request: NextRequest) {
       url.search = "";
       return NextResponse.redirect(url);
     }
-    const role = await getUserRole(user.id);
+    const role = roleOf(await getUserRole(user.id));
     if (role !== "admin") {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
       return NextResponse.redirect(url);
     }
+  }
+
+  // Layer 1 — HSTS and mixed-content upgrade, decided per REQUEST rather than
+  // per build. next.config.mjs cannot emit these: headers() is baked into
+  // routes-manifest.json at build time, so one artifact would have to guess
+  // whether it will be served over TLS, and a plain-http deployment that
+  // guessed wrong breaks every navigation (upgrade-insecure-requests) and
+  // poisons the browser's HSTS store for the host.
+  //
+  // Trusting x-forwarded-proto here is safe in the direction that matters: a
+  // forged value only makes the forger's own browser enforce https, and per
+  // RFC 6797 a browser MUST ignore HSTS that arrived over a non-secure
+  // transport. Static assets skip middleware, but HSTS is host-scoped and
+  // every document request passes through here, so the host still gets pinned.
+  const isHttps =
+    request.headers.get("x-forwarded-proto")?.split(",")[0].trim() === "https" ||
+    request.nextUrl.protocol === "https:";
+  if (isHttps) {
+    supabaseResponse.headers.set(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains; preload",
+    );
+    // A second CSP header is enforced independently of the first. This policy
+    // names only upgrade-insecure-requests, so it adds the upgrade without
+    // restricting any source list.
+    supabaseResponse.headers.append("Content-Security-Policy", "upgrade-insecure-requests");
   }
 
   // Layer 7d — Security headers on all responses (belt-and-suspenders with next.config.mjs)

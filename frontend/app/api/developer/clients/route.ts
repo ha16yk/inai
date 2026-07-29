@@ -8,17 +8,24 @@
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 export async function GET() {
   const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
-  );
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Local JWT verification, with gotrue kept only for an expired-but-refreshable session.
+  let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+
+  if (!userId) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
+    );
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    userId = user.id;
+  }
 
   const svc = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -28,8 +35,8 @@ export async function GET() {
 
   // Verify developer role and fetch clients in parallel
   const [{ data: profile }, { data: clients }] = await Promise.all([
-    svc.from("profiles").select("role").eq("id", user.id).single(),
-    svc.from("profiles").select("id, full_name, company_name").eq("assigned_developer_id", user.id).order("full_name"),
+    svc.from("profiles").select("role").eq("id", userId).single(),
+    svc.from("profiles").select("id, full_name, company_name").eq("assigned_developer_id", userId).order("full_name"),
   ]);
 
   if (!profile || !["developer", "admin"].includes(profile.role as string)) {

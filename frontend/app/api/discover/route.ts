@@ -9,9 +9,14 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { getRecommendations, type UserContext } from "@/lib/services/recommendation.service";
 import { checkTokenLimit, logTokenUsage } from "@/lib/services/token-tracking.service";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
-async function getUser() {
+async function getUser(): Promise<{ id: string } | null> {
   const cookieStore = await cookies();
+  // Verify the JWT locally; only fall back to gotrue when that fails.
+  const verified = await verifySessionFromCookies(cookieStore.getAll());
+  if (verified) return { id: verified.userId };
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

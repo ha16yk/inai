@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 async function getAuthenticatedUser() {
   const cookieStore = await cookies();
+
+  // Verify the JWT locally; only fall back to gotrue for an expired-but-refreshable session.
+  const verified = await verifySessionFromCookies(cookieStore.getAll());
+  if (verified) return { id: verified.userId };
+
   const client = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

@@ -6,16 +6,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 async function guardAdmin() {
   const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
-  );
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
+
+  // Verify the JWT locally; gotrue only for an expired-but-refreshable session.
+  let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+
+  if (!userId) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
+    );
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    userId = user.id;
+  }
+
+  const user = { id: userId };
 
   // Source of truth: profiles.role only. user_metadata is client-writable
   // via supabase.auth.updateUser({ data: { role: "admin" } }) so it must

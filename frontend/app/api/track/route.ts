@@ -11,6 +11,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { ratelimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/security/client-ip";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 // ── Browser UA → simple device/browser labels ──────────────────────────────────
 function parseUA(ua: string): { device: "mobile" | "tablet" | "desktop"; browser: string } {
@@ -71,13 +72,17 @@ export async function POST(req: NextRequest) {
   let user_id: string | null = null;
   try {
     const cookieStore = await cookies();
-    const anonClient  = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
-    );
-    const { data: { user } } = await anonClient.auth.getUser();
-    user_id = user?.id ?? null;
+    // Fast path: verify the JWT locally; gotrue only handles the refreshable case.
+    user_id = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+    if (!user_id) {
+      const anonClient  = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
+      );
+      const { data: { user } } = await anonClient.auth.getUser();
+      user_id = user?.id ?? null;
+    }
   } catch { /* anonymous visitor */ }
 
   // Extract UTM params

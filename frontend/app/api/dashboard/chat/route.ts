@@ -9,9 +9,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { isOwnedPath, withSignedMedia } from "@/lib/storage/chat-media";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
-async function getClientUser() {
+async function getClientUser(): Promise<{ id: string } | null> {
   const cookieStore = await cookies();
+  // Verify the JWT locally; only fall back to gotrue when that fails.
+  const verified = await verifySessionFromCookies(cookieStore.getAll());
+  if (verified) return { id: verified.userId };
+
   const userClient = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

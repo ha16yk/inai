@@ -10,17 +10,27 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { ratelimit } from "@/lib/rate-limit";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 export async function DELETE(req: NextRequest) {
   const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
-  );
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ detail: "Unauthorized" }, { status: 401 });
+  // Verify the JWT locally; gotrue only for an expired-but-refreshable session.
+  let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+
+  if (!userId) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
+    );
+
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ detail: "Unauthorized" }, { status: 401 });
+    userId = user.id;
+  }
+
+  const user = { id: userId };
 
   if (!(await ratelimit("delete-account", user.id, { limit: 3, windowSec: 3600 }))) {
     return NextResponse.json({ detail: "Too many attempts" }, { status: 429 });

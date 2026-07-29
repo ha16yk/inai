@@ -2,10 +2,22 @@
 
 **Done since this list was written:** items 1 (solutions single source of
 truth), 2 (routes swallowing database errors), 3 (rate limiting),
-4 (chat attachments expiring), 5 (server-side layout guards), the
-end-to-end half of 6 (a real Playwright suite now exists and runs in CI),
-and 8 (public pages now render server-side). Their entries below are kept,
-struck through, for the record.
+4 (chat attachments expiring), 5 (server-side layout guards), 6 (the test
+gaps: signup→confirm→dashboard journey, signed-in admin/developer coverage,
+realtime delivery — see below), and 8 (public pages now render server-side).
+Their entries below are kept, struck through, for the record.
+
+**Performance (2026-07-29, measured with `frontend/scripts/perf-probe.mjs`):**
+signed-in pages and APIs went from 227–276ms to 20–40ms median by verifying
+the Supabase JWT locally (`lib/auth/verify-session.ts` — ES256 via JWKS,
+HS256 via secret) instead of paying gotrue's ~100ms `GET /user` two to three
+times per request (middleware + route guard + layout guard). gotrue is now
+only called when a token is invalid or inside its final minute, which is
+when a refresh may be needed. Trade-off documented in the module: local
+verification cannot see revocation, so a signed-out token passes for up to
+`jwt_expiry` (1h); role checks still always come from `profiles.role`.
+Login stays ~200ms — that is bcrypt, working as intended. Database floors:
+PostgREST ~6–9ms, `rate_limit_hit` RPC ~6ms.
 
 Recorded rather than quietly left. Ordered by what I would do next.
 
@@ -90,23 +102,30 @@ prefixes, so middleware is no longer trivially skippable — but it remains a
 single point of failure for page-level access. API routes are individually
 guarded, so this leaks UI structure rather than data.
 
-## 6. Untested surfaces — PARTLY DONE
+## ~~6. Untested surfaces~~ — DONE (with two documented exceptions)
 
-- ~~No Playwright specs exist~~ — 21 specs now live in `frontend/e2e/` and run
-  in CI against the real stack. They cover the public surface (status, console
-  errors, failed same-origin requests, leaked i18n keys), the catalogue being
-  database-backed with counts read from the database rather than hardcoded, the
-  sitemap agreeing with the router, and protected pages/APIs rejecting
-  anonymous callers. Still missing: the signup → confirm → dashboard journey
-  through Mailpit, which was verified by hand this session but not committed as
-  a test, and anything exercising the admin/developer UI while signed in.
-- The RLS suite proves denial for 8 exploits. Only one of them — the `profiles`
-  recursion — has been demonstrated to fail against the old schema. The others
-  are reasoned from the archived policy text, which is weaker evidence.
-- Realtime subscription delivery is not exercised. Publication membership and
-  `REPLICA IDENTITY FULL` are verified; end-to-end WebSocket delivery is not.
-- Third-party integrations (Retell, Resend, Gemini, OpenRouter, Google Places)
-  have valid keys, verified by live probes, but no automated test.
+- ~~No Playwright specs exist~~ — the suite now has 31 specs running against
+  the real stack: the original 21 (public surface, DB-backed catalogue,
+  sitemap, anonymous rejection) plus the SSR/preloader raw-HTML specs, and —
+  closed 2026-07-29 — the missing signed-in half:
+  - `e2e/auth-journeys.spec.ts`: the full signup → Mailpit confirmation →
+    `/auth/callback` code exchange → dashboard journey (local
+    `enable_confirmations=true` now matches production posture); admin and
+    developer sign in through the real UI and their consoles render without
+    console/network errors; a signed-in client is redirected out of `/admin`
+    and rejected by admin APIs (the authenticated-but-unauthorized case).
+  - `e2e/realtime.spec.ts`: a `notifications` INSERT travels WAL → realtime
+    server → RLS → websocket into a subscribed client filtered on a
+    NON-primary-key column — the exact silent-failure mode the baseline's
+    `REPLICA IDENTITY FULL` comment warns about.
+- Still deliberate exceptions, not gaps by accident:
+  - The RLS suite proves denial for 8 exploits; only the `profiles` recursion
+    was demonstrated against the old schema. The rest are reasoned from the
+    archived policy text.
+  - Third-party integrations (Retell, Resend, Gemini, OpenRouter, Google
+    Places) have valid keys verified by live probes but stay out of CI on
+    purpose: they would bill per run, flake on provider hiccups, and test
+    someone else's uptime.
 
 ## 7. Production is still down
 

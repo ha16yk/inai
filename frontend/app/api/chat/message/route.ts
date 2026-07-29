@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 const SYSTEM_PROMPT = `You are InAI Assistant, an intelligent support agent for InAI — a company that builds custom AI solutions for businesses.
 
@@ -33,6 +34,11 @@ function svc(cookieStore: Awaited<ReturnType<typeof cookies>>) {
 
 async function getUserFromRequest() {
   const cookieStore = await cookies();
+
+  // Fast path: verify the JWT locally; gotrue only handles the refreshable case.
+  const verified = await verifySessionFromCookies(cookieStore.getAll());
+  if (verified) return { user: { id: verified.userId }, cookieStore };
+
   const userClient = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

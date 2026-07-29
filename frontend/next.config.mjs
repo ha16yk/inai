@@ -67,8 +67,11 @@ const ContentSecurityPolicy = [
   "base-uri 'self'",
   "object-src 'none'",
   "manifest-src 'self'",
-  // Layer 24 — Block mixed content in production
-  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+  // upgrade-insecure-requests is deliberately NOT here. headers() is resolved
+  // into routes-manifest.json at BUILD time, and a build cannot know whether
+  // the artifact will be served over TLS — over plain http it rewrites every
+  // in-app navigation to https:// (ERR_SSL_PROTOCOL_ERROR). middleware.ts
+  // adds it per-request when the request actually arrived over https.
 ].join("; ");
 
 const securityHeaders = [
@@ -78,8 +81,10 @@ const securityHeaders = [
   { key: "X-Content-Type-Options",         value: "nosniff" },
   // Layer 7d — Clickjacking prevention
   { key: "X-Frame-Options",                value: "DENY" },
-  // Layer 1 — HSTS: 1 year, all subdomains, preload-eligible
-  { key: "Strict-Transport-Security",      value: "max-age=31536000; includeSubDomains; preload" },
+  // Layer 1 — HSTS is emitted by middleware.ts, not here. A build-time gate
+  // would freeze the decision into the artifact: the same image serves
+  // https://inai.am and a plain-http preview, and no runtime env var can
+  // re-add a header that headers() already resolved away.
   // Layer 7d — Referrer control
   { key: "Referrer-Policy",                value: "strict-origin-when-cross-origin" },
   // Layer 7d — Permissions Policy: opt out of unused browser features

@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 async function getClient() {
   const cookieStore = await cookies();
@@ -26,10 +27,18 @@ function getSvcClient() {
 }
 
 export async function GET() {
-  // Verify caller is authenticated via anon client
-  const supabase = await getClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ detail: "Unauthorized" }, { status: 401 });
+  // Verify the JWT locally; gotrue only for an expired-but-refreshable session.
+  const cookieStore = await cookies();
+  let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+
+  if (!userId) {
+    const supabase = await getClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ detail: "Unauthorized" }, { status: 401 });
+    userId = user.id;
+  }
+
+  const user = { id: userId };
 
   // Read with service role so RLS never blocks it
   const svc = getSvcClient();
@@ -61,9 +70,20 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ detail: "Payload too large" }, { status: 413 });
   }
 
-  const supabase = await getClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ detail: "Unauthorized" }, { status: 401 });
+  const cookieStore = await cookies();
+  const verified = await verifySessionFromCookies(cookieStore.getAll());
+  let userId = verified?.userId ?? null;
+  let email = verified?.email ?? null;
+
+  if (!userId) {
+    const supabase = await getClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ detail: "Unauthorized" }, { status: 401 });
+    userId = user.id;
+    email = user.email ?? null;
+  }
+
+  const user = { id: userId, email };
 
   let body: Record<string, unknown>;
   try {

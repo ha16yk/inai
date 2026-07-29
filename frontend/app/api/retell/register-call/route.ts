@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 /* GET — lightweight availability check, no real Retell call */
 export async function GET() {
@@ -62,18 +63,26 @@ export async function POST(req: NextRequest) {
 
   // Check auth — guests get a hard 60-second cap enforced by Retell
   const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll: () => cookieStore.getAll(),
-        setAll: () => {},
+
+  // Verify the JWT locally; only fall back to gotrue when that fails.
+  let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+
+  if (!userId) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll: () => cookieStore.getAll(),
+          setAll: () => {},
+        },
       },
-    },
-  );
-  const { data: { user } } = await supabase.auth.getUser();
-  const isGuestCall = !user;
+    );
+    const { data: { user } } = await supabase.auth.getUser();
+    userId = user?.id ?? null;
+  }
+
+  const isGuestCall = !userId;
 
   // Retell v2 /create-web-call only accepts: agent_id, agent_version,
   // metadata, retell_llm_dynamic_variables. `max_call_duration_ms` is NOT

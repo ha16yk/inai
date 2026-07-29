@@ -7,24 +7,33 @@ import { NextRequest, NextResponse } from "next/server";
 import { isOwnedPath, withSignedMedia } from "@/lib/storage/chat-media";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 async function getDevUser() {
   const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
-  );
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
+
+  // Verify the JWT locally; only fall back to gotrue for an expired-but-refreshable session.
+  let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+
+  if (!userId) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
+    );
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    userId = user.id;
+  }
+
   const svc = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     { cookies: { getAll: () => [], setAll: () => {} } },
   );
-  const { data: profile } = await svc.from("profiles").select("role").eq("id", user.id).single();
+  const { data: profile } = await svc.from("profiles").select("role").eq("id", userId).single();
   if (!profile || profile.role !== "developer") return null;
-  return user;
+  return { id: userId };
 }
 
 function svc() {

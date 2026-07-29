@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 const UUID_RE    = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE    = /^\d{4}-\d{2}-\d{2}$/;  // Layer 18 — ISO date format only
@@ -91,16 +92,21 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       // 3. System message in the task thread
       (async () => {
         const c = await cookies();
-        const userClient = createServerClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!,
-          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-          { cookies: { getAll: () => c.getAll(), setAll: () => {} } },
-        );
-        const { data: { user: admin } } = await userClient.auth.getUser();
-        if (admin) {
+        // Verified locally; gotrue only when the local check says no.
+        let adminId = (await verifySessionFromCookies(c.getAll()))?.userId ?? null;
+        if (!adminId) {
+          const userClient = createServerClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+            { cookies: { getAll: () => c.getAll(), setAll: () => {} } },
+          );
+          const { data: { user: admin } } = await userClient.auth.getUser();
+          adminId = admin?.id ?? null;
+        }
+        if (adminId) {
           await db.from("task_messages").insert({
             task_id: id,
-            sender_id: admin.id,
+            sender_id: adminId,
             sender_role: "admin",
             content: `🔔 ${devName} has been assigned to this task and will be in touch shortly.`,
           });

@@ -13,6 +13,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { randomBytes } from "crypto";
 import { ratelimit } from "@/lib/rate-limit";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 // Layer 18 — Strict whitelist of allowed file extensions and MIME types.
 // Double-extensions (.php.jpg) are blocked because we only take the last segment.
@@ -73,14 +74,23 @@ function magicMatches(ext: string, head: Uint8Array): boolean {
 
 export async function POST(req: NextRequest) {
   const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
-  );
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Fast path: verify the JWT locally; gotrue only handles the refreshable case.
+  let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+
+  if (!userId) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
+    );
+
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    userId = user.id;
+  }
+
+  const user = { id: userId };
 
   // This endpoint accepts 10 MB per call and had no limit at all. Keyed on the
   // user id, which cannot be forged and does not collide behind NAT.

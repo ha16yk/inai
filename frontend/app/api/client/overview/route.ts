@@ -5,8 +5,10 @@
  */
 
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createServerClient } from "@supabase/ssr";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 function svc() {
   return createServerClient(
@@ -17,11 +19,18 @@ function svc() {
 }
 
 export async function GET() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const cookieStore = await cookies();
 
-  const clientId = user.id;
+  // Verify the JWT locally; only fall back to gotrue for an expired-but-refreshable session.
+  let clientId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+
+  if (!clientId) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    clientId = user.id;
+  }
+
   const db = svc();
 
   const [projectsRes, assignmentsRes, invoicesRes] = await Promise.all([

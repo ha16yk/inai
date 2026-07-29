@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 /**
  * Server-side role guards for PAGES (as opposed to API routes, which use
@@ -21,16 +22,22 @@ export type Role = "admin" | "developer" | "client";
 async function currentRole(): Promise<{ userId: string; role: Role | null } | null> {
   const cookieStore = await cookies();
 
-  // Anon key on purpose: getUser() verifies the token server-side rather than
-  // decoding it locally, so a forged cookie does not pass.
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
-  );
+  // Cryptographic local verification — a forged cookie fails the HMAC check
+  // exactly as it failed getUser(), without gotrue's ~100ms round-trip. The
+  // network path remains as fallback so an expired-but-refreshable session
+  // (already refreshed by middleware in the same request) still resolves.
+  let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
 
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return null;
+  if (!userId) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
+    );
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user) return null;
+    userId = user.id;
+  }
 
   // Role comes from the profiles table, never from user_metadata — that is
   // client-writable via auth.updateUser().
@@ -42,10 +49,10 @@ async function currentRole(): Promise<{ userId: string; role: Role | null } | nu
   const { data: profile } = await service
     .from("profiles")
     .select("role")
-    .eq("id", user.id)
+    .eq("id", userId)
     .single();
 
-  return { userId: user.id, role: (profile?.role as Role) ?? null };
+  return { userId, role: (profile?.role as Role) ?? null };
 }
 
 /**
@@ -72,5 +79,11 @@ export async function requireClientPage(): Promise<string> {
   if (!who) redirect("/auth/signin");
   if (who.role === "admin") redirect("/admin");
   if (who.role === "developer") redirect("/developer");
+  // No profile row means the account was deleted (ON DELETE CASCADE) — a
+  // locally verified token cannot see that, so a null role must never fall
+  // through as "an ordinary client". Middleware clears the cookie; this is
+  // the backstop if it was ever bypassed. "/" and not the signin page: the
+  // session still looks valid, and signin would bounce straight back here.
+  if (who.role === null) redirect("/");
   return who.userId;
 }

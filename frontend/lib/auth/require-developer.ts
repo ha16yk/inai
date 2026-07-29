@@ -1,19 +1,29 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 const _roleCache = new Map<string, { isDev: boolean; expiresAt: number }>();
 
 export async function requireDeveloper(): Promise<{ userId: string } | NextResponse> {
   const cookieStore = await cookies();
-  const anon = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
-  );
 
-  const { data: { user } } = await anon.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Local JWT verification first; gotrue only as the fallback for an
+  // expired-but-refreshable session. Same rationale as require-admin.ts.
+  let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+
+  if (!userId) {
+    const anon = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
+    );
+    const { data: { user } } = await anon.auth.getUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    userId = user.id;
+  }
+
+  const user = { id: userId };
 
   const cached = _roleCache.get(user.id);
   if (cached && Date.now() < cached.expiresAt) {

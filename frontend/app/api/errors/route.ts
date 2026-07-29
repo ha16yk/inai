@@ -2,10 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 async function getSessionUserId(): Promise<string | null> {
   try {
     const cookieStore = await cookies();
+    // Verify the JWT locally; only fall back to gotrue when that fails.
+    const verified = await verifySessionFromCookies(cookieStore.getAll());
+    if (verified) return verified.userId;
+
     const client = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

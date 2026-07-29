@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 import { generateQuestions, type Difficulty } from "@/lib/services/question.service";
 import { checkTokenLimit, logTokenUsage } from "@/lib/services/token-tracking.service";
 
@@ -13,6 +14,11 @@ const VALID_DIFFICULTIES: Difficulty[] = ["beginner", "intermediate", "advanced"
 
 async function getUser() {
   const cookieStore = await cookies();
+
+  // Local JWT verification, with gotrue kept only for an expired-but-refreshable session.
+  const verified = await verifySessionFromCookies(cookieStore.getAll());
+  if (verified) return { id: verified.userId };
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

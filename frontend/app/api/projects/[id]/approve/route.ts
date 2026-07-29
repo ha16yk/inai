@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -27,8 +28,14 @@ export async function POST(
     { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Local JWT verification, with gotrue kept only for an expired-but-refreshable session.
+  let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+
+  if (!userId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    userId = user.id;
+  }
 
   let body: { approved?: boolean; feedback?: string };
   try {
@@ -48,7 +55,7 @@ export async function POST(
     .from("projects")
     .select("id, stage, client_id")
     .eq("id", projectId)
-    .eq("client_id", user.id)
+    .eq("client_id", userId)
     .single();
   if (projectErr) return NextResponse.json({ error: projectErr.message }, { status: 500 });
 

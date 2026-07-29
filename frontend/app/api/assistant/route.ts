@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { createHash } from "crypto";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 import { ASSISTANT_SYSTEM_PROMPT } from "@/lib/data/assistant-kb";
 
 /* ── User context loader ── */
@@ -20,13 +21,20 @@ interface UserProfile {
 async function getUserContext(): Promise<{ profile: UserProfile | null; userId: string | null }> {
   try {
     const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
-    );
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return { profile: null, userId: null };
+
+    // Verify the JWT locally; gotrue only for an expired-but-refreshable session.
+    let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+
+    if (!userId) {
+      const supabase = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
+      );
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return { profile: null, userId: null };
+      userId = user.id;
+    }
 
     const svc = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -36,10 +44,10 @@ async function getUserContext(): Promise<{ profile: UserProfile | null; userId: 
     const { data } = await svc
       .from("profiles")
       .select("full_name, company_name, industry, quiz_answers, role")
-      .eq("id", user.id)
+      .eq("id", userId)
       .single();
 
-    return { profile: data as UserProfile | null, userId: user.id };
+    return { profile: data as UserProfile | null, userId };
   } catch {
     return { profile: null, userId: null };
   }

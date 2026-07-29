@@ -14,6 +14,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 export type AdminGuardSuccess = { userId: string };
 
@@ -24,27 +25,32 @@ const _roleCache = new Map<string, { isAdmin: boolean; expiresAt: number }>();
 export async function requireAdmin(): Promise<AdminGuardSuccess | NextResponse> {
   const cookieStore = await cookies();
 
-  // Use the anon key — the user's session JWT is in cookies and gets verified by Supabase.
-  // getUser() does a server-side token verification, not just a local decode.
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll: () => cookieStore.getAll(),
-        setAll: () => {},
+  // Fast path: verify the JWT signature locally (~100ms saved per call —
+  // gotrue's GET /user was being paid on every admin API hit, on top of the
+  // middleware's own check). Falls back to the server-side getUser() when
+  // local verification says no, so an expired-but-refreshable session still
+  // resolves. The role NEVER comes from the token either way.
+  let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
+
+  if (!userId) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll: () => cookieStore.getAll(),
+          setAll: () => {},
+        },
       },
-    },
-  );
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    );
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    userId = data.user.id;
   }
+
+  const user = { id: userId };
 
   // Serve from cache to avoid a second DB round-trip on every request.
   const cached = _roleCache.get(user.id);

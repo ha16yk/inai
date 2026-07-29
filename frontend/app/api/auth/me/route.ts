@@ -1,21 +1,29 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
 const _cache = new Map<string, { role: string | null; expiresAt: number }>();
 
 export async function GET() {
   const cookieStore = await cookies();
 
-  // Verify the session with the anon client
-  const anonClient = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
-  );
+  // This route runs on every page load, so it verifies the JWT locally and
+  // only falls back to gotrue for an expired-but-refreshable session.
+  let userId = (await verifySessionFromCookies(cookieStore.getAll()))?.userId ?? null;
 
-  const { data: { user } } = await anonClient.auth.getUser();
-  if (!user) return NextResponse.json({ role: null });
+  if (!userId) {
+    const anonClient = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } },
+    );
+    const { data: { user } } = await anonClient.auth.getUser();
+    if (!user) return NextResponse.json({ role: null });
+    userId = user.id;
+  }
+
+  const user = { id: userId };
 
   const cached = _cache.get(user.id);
   if (cached && Date.now() < cached.expiresAt) {
