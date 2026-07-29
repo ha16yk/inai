@@ -13,9 +13,18 @@ import { expect, type Page } from "@playwright/test";
 
 function loadEnvLocal(): Record<string, string> {
   const out: Record<string, string> = {};
-  const raw = readFileSync(join(process.cwd(), ".env.local"), "utf8");
+  let raw: string;
+  try {
+    raw = readFileSync(join(process.cwd(), ".env.local"), "utf8");
+  } catch (err) {
+    // Only a genuinely absent file (the CI case) may pass silently. A present
+    // but unreadable file must stay loud — swallowing EACCES here would run
+    // the suite with empty keys and fail somewhere misleading.
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return out;
+    throw err;
+  }
   for (const line of raw.split("\n")) {
-    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    const m = line.match(/^([A-Z0-9_]+)=(.*?)\s*$/);
     if (m) out[m[1]] = m[2].replace(/^"|"$/g, "");
   }
   return out;
@@ -23,19 +32,58 @@ function loadEnvLocal(): Record<string, string> {
 
 const env = loadEnvLocal();
 
-export const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
-export const ANON_KEY = env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-const SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+// `||`, not `??`: an exported-but-empty variable (one failed command
+// substitution away in CI) must fall through, not shadow a good .env.local.
+export const SUPABASE_URL =
+  process.env.NEXT_PUBLIC_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
+export const ANON_KEY =
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+const SERVICE_ROLE_KEY =
+  process.env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY || "";
 export const MAILPIT_URL = "http://127.0.0.1:54324";
 
+/**
+ * These helpers mint admin accounts with a repo-known password and DELETE
+ * users, so before any client is handed out, prove the target is the
+ * throwaway CLI stack — not merely something on loopback, where a
+ * port-forward can put production. The host must be loopback AND the key must
+ * be issued by `supabase-demo`, the local CLI issuer; real project keys
+ * (iss "supabase") are refused. Checked lazily so specs that never touch
+ * Supabase still collect and run when this is misconfigured.
+ */
+function assertLocalStack(key: string, name: string): void {
+  if (!key) throw new Error(`${name} is empty — set it in .env.local or export it`);
+  let host: string;
+  try {
+    host = new URL(SUPABASE_URL).hostname;
+  } catch {
+    throw new Error(`unparseable NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL}`);
+  }
+  if (!["127.0.0.1", "localhost", "::1"].includes(host)) {
+    throw new Error(`e2e helpers refuse a non-loopback Supabase host: ${host}`);
+  }
+  let iss: unknown;
+  try {
+    iss = JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString()).iss;
+  } catch {
+    // not a readable JWT — refused below
+  }
+  if (iss !== "supabase-demo") {
+    throw new Error(
+      `e2e helpers refuse ${name}: issuer ${JSON.stringify(iss ?? "unknown")} is not the local CLI stack ("supabase-demo")`,
+    );
+  }
+}
+
 export function serviceClient(): SupabaseClient {
-  if (!SERVICE_ROLE_KEY) throw new Error("SUPABASE_SERVICE_ROLE_KEY missing from .env.local");
+  assertLocalStack(SERVICE_ROLE_KEY, "SUPABASE_SERVICE_ROLE_KEY");
   return createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
 
 export function anonClient(): SupabaseClient {
+  assertLocalStack(ANON_KEY, "NEXT_PUBLIC_SUPABASE_ANON_KEY");
   return createClient(SUPABASE_URL, ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -102,9 +150,10 @@ export async function cleanupUsers() {
     const cutoff = Date.now() - STALE_USER_MS;
     for (const user of data?.users ?? []) {
       // Only our own prefix, and only once it is too old to belong to a
-      // concurrently running worker.
+      // concurrently running worker. Compare in the keep direction so an
+      // unparseable created_at (NaN) skips the user instead of deleting it.
       if (!user.email?.startsWith("e2e-")) continue;
-      if (Date.parse(user.created_at) > cutoff) continue;
+      if (!(Date.parse(user.created_at) <= cutoff)) continue;
       await db.auth.admin.deleteUser(user.id).catch(() => {});
     }
   } catch {
