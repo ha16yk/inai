@@ -5,8 +5,37 @@ on:
     branches: [main]
 
 jobs:
+  # The hosted project fcwoxiuluvhfxzassvvy was deleted in 2026 with no backup
+  # while deploys stayed green; the replacement is self-hosted and its
+  # production home is not yet decided. Until the secrets point somewhere new,
+  # deploying would only publish a bundle wired to a dead database — so that
+  # ONE tombstone host (or unset secrets) skips the deploy, loudly. Any OTHER
+  # host that fails to resolve is a production incident and must still reach
+  # the post-deploy check and fail the run — do not widen this gate.
+  preflight:
+    name: Production configured?
+    runs-on: ubuntu-latest
+    outputs:
+      deployable: ${{ steps.gate.outputs.deployable }}
+    steps:
+      - name: Gate on the configured Supabase host
+        id: gate
+        env:
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+        run: |
+          HOST=$(echo "$SUPABASE_URL" | sed -E 's#^https?://##; s#/.*##')
+          if [ -z "$HOST" ] || [ "$HOST" = "fcwoxiuluvhfxzassvvy.supabase.co" ]; then
+            echo "deployable=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Deploy skipped::Production Supabase is not configured (secrets still name the deleted project). Pick hosting, update NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY, and deploys resume automatically. See docs/db/REMAINING.md item 7."
+          else
+            echo "deployable=true" >> "$GITHUB_OUTPUT"
+            echo "Configured Supabase host: $HOST — deploying."
+          fi
+
   deploy-frontend:
     name: Deploy Frontend (Vercel)
+    needs: preflight
+    if: needs.preflight.outputs.deployable == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:

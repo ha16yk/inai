@@ -136,6 +136,13 @@ self-hosted stack, then updating the four GitHub Actions secrets and the Vercel
 environment. The new post-deploy check in `deploy.yml` will fail the deploy if
 the configured Supabase host does not resolve, so this cannot silently recur.
 
+Until then (added 2026-07-29): a `preflight` job in `deploy.yml` skips the
+deploy — with a visible notice, publishing nothing — when the secrets still
+name the deleted `fcwoxiuluvhfxzassvvy.supabase.co` project or are unset.
+Only that one tombstone host skips; any other non-resolving host still fails
+the run, so the guard keeps its teeth for the real production host. Updating
+the three Supabase secrets resumes deploys automatically.
+
 Deploy-day checklist item, recorded 2026-07-29: **rotate `JWT_SECRET` on the
 self-hosted stack before it faces the internet.** The value in
 `frontend/.env.example` is the public demo secret every local CLI stack ships
