@@ -121,3 +121,10 @@ body::before {
     color: var(--text-secondary);
   }
 }
+
+/* A returning visitor (sessionStorage flag, stamped by the head script in
+   layout.tsx) never sees the intro overlay — including the frames between
+   first paint and hydration, which React state alone cannot cover. */
+html[data-preloader-done] [data-preloader-overlay] {
+  display: none !important;
+}

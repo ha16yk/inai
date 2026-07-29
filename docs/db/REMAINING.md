@@ -2,9 +2,10 @@
 
 **Done since this list was written:** items 1 (solutions single source of
 truth), 2 (routes swallowing database errors), 3 (rate limiting),
-4 (chat attachments expiring), 5 (server-side layout guards) and the
-end-to-end half of 6 (a real Playwright suite now exists and runs in CI).
-Their entries below are kept, struck through, for the record.
+4 (chat attachments expiring), 5 (server-side layout guards), the
+end-to-end half of 6 (a real Playwright suite now exists and runs in CI),
+and 8 (public pages now render server-side). Their entries below are kept,
+struck through, for the record.
 
 Recorded rather than quietly left. Ordered by what I would do next.
 
@@ -116,7 +117,7 @@ self-hosted stack, then updating the four GitHub Actions secrets and the Vercel
 environment. The new post-deploy check in `deploy.yml` will fail the deploy if
 the configured Supabase host does not resolve, so this cannot silently recur.
 
-## 8. The public site renders nothing server-side
+## ~~8. The public site renders nothing server-side~~ — DONE
 
 Found while writing the e2e specs: `ClientShell` only renders `children` after
 its intro `Preloader` reports done, so every public page ships an empty shell
@@ -128,3 +129,12 @@ site whose whole job is being found it is a real risk — and it makes any
 HTML-level assertion (mine included, at first) measure the preloader instead of
 the page. Worth gating the preloader on a first visit only, or rendering
 children behind it rather than instead of it.
+
+Fixed 2026-07-29 the second way: children render unconditionally and the
+preloader is what its own comment always claimed — a fixed overlay whose
+panels split to reveal the page beneath. `/solutions` now serves all 79
+detail links in raw HTML. Returning visitors get zero overlay frames (a head
+script stamps `<html data-preloader-done>` before paint; CSS hides the
+overlay off it), and `<noscript>` hides the overlay plus restores
+scroll-reveal elements so the site works without JavaScript.
+`e2e/ssr-public-html.spec.ts` asserts all of this on the raw response body.

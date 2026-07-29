@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import { Preloader } from "@/components/animations/Preloader";
 import { PageTransition } from "@/components/animations/PageTransition";
@@ -17,10 +17,33 @@ function isAppRoute(pathname: string) {
   );
 }
 
+function markPreloaderSeen() {
+  try {
+    sessionStorage.setItem(SESSION_KEY, "1");
+  } catch {
+    // Storage disabled: the intro will simply replay on the next full load.
+  }
+}
+
+function preloaderAlreadySeen() {
+  try {
+    return sessionStorage.getItem(SESSION_KEY) === "1";
+  } catch {
+    // Storage disabled: pretend it was seen so the overlay can never strand
+    // the visitor behind a permanent intro.
+    return true;
+  }
+}
+
 export function ClientShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [showPreloader, setShowPreloader] = useState(false);
-  const [ready, setReady] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // Children always render — the preloader is an overlay ON TOP of the page,
+  // so served HTML carries the full document (SEO, no-JS, honest e2e). The
+  // initial state must match the server render exactly; sessionStorage is
+  // only consulted after hydration (the head script hides the overlay via CSS
+  // for returning visitors in the frames before that).
+  const [showPreloader, setShowPreloader] = useState(!isAppRoute(pathname));
 
   useEffect(() => {
     const reportError = (msg: string, stack?: string) => {
@@ -36,25 +59,39 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
 
-    // App routes: skip preloader entirely, render immediately
-    if (isAppRoute(pathname)) {
-      setReady(true);
-      return () => { window.removeEventListener("error", onError); window.removeEventListener("unhandledrejection", onRejection); };
-    }
-    if (sessionStorage.getItem(SESSION_KEY) === "1") {
-      setReady(true);
-    } else {
-      setShowPreloader(true);
+    if (preloaderAlreadySeen()) {
+      setShowPreloader(false);
     }
     return () => { window.removeEventListener("error", onError); window.removeEventListener("unhandledrejection", onRejection); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function handleComplete() {
-    sessionStorage.setItem(SESSION_KEY, "1");
+  // Reaching an app route (a signin link, an auth redirect) while the intro is
+  // still up counts as having seen it — otherwise showPreloader stays true for
+  // the life of this component (it never remounts) and the full 3s curtain
+  // replays over every later public page in the session.
+  useEffect(() => {
+    if (isAppRoute(pathname) && showPreloader) {
+      markPreloaderSeen();
+      setShowPreloader(false);
+    }
+  }, [pathname, showPreloader]);
+
+  // While the curtain is up, the (fully rendered, invisible) page must not be
+  // reachable: inert blocks focus, clicks and assistive tech. Applied
+  // imperatively after hydration on purpose — declaring it in JSX would bake
+  // inert into the served HTML and leave no-JS visitors with dead links.
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    if (showPreloader) el.setAttribute("inert", "");
+    else el.removeAttribute("inert");
+  }, [showPreloader]);
+
+  const handleComplete = useCallback(() => {
+    markPreloaderSeen();
     setShowPreloader(false);
-    setReady(true);
-  }
+  }, []);
 
   // App routes: render directly, no animation overhead
   if (isAppRoute(pathname)) {
@@ -64,7 +101,9 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       {showPreloader && <Preloader onComplete={handleComplete} />}
-      {ready && <PageTransition>{children}</PageTransition>}
+      <div ref={contentRef}>
+        <PageTransition>{children}</PageTransition>
+      </div>
     </>
   );
 }

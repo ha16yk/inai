@@ -19,22 +19,42 @@ interface PreloaderProps {
  *          frontend-ui-dark-ts (dark first impression)
  */
 export function Preloader({ onComplete }: PreloaderProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
+  const counterWrapRef = useRef<HTMLDivElement>(null);
   const topPanelRef = useRef<HTMLDivElement>(null);
   const bottomPanelRef = useRef<HTMLDivElement>(null);
   const logoRef = useRef<HTMLDivElement>(null);
   const coordsRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
 
+  // The parent re-renders on every soft navigation (it subscribes to
+  // usePathname) and hands us a fresh onComplete each time. The timeline must
+  // not restart because of that — it runs once per mount, reading the latest
+  // callback through a ref.
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  });
+
+  // The full page now exists underneath the curtain; without a scroll lock a
+  // wheel flick or touch drag during the intro drops the visitor mid-page.
+  useEffect(() => {
+    const prev = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.documentElement.style.overflow = prev;
+    };
+  }, []);
+
   useEffect(() => {
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({
         onComplete: () => {
-          // Slight delay so split panels clear before React unmount
-          setTimeout(() => {
-            setVisible(false);
-            onComplete();
-          }, 200);
+          // Panels are fully off-screen here — hand control back immediately
+          // so the revealed page is interactive without a dead window.
+          setVisible(false);
+          onCompleteRef.current();
         },
       });
 
@@ -58,14 +78,16 @@ export function Preloader({ onComplete }: PreloaderProps) {
         1.44,
       );
 
-      // 3. Fade out counter + coords at end
+      // 3. Fade out counter (with its % glyph) + coords at end
       tl.to(
-        [counterRef.current, coordsRef.current],
+        [counterWrapRef.current, coordsRef.current],
         { opacity: 0, duration: 0.3, ease: "power1.out" },
         "+=0.1",
       );
 
-      // 4. Screen split — top panel slides up, bottom slides down
+      // 4. Screen split — top panel slides up, bottom slides down. From the
+      // moment the reveal starts, input passes through to the page, and the
+      // wordmark fades so it never double-exposes over the content.
       tl.to(
         topPanelRef.current,
         { yPercent: -100, duration: 0.8, ease: "power3.inOut" },
@@ -74,19 +96,31 @@ export function Preloader({ onComplete }: PreloaderProps) {
         bottomPanelRef.current,
         { yPercent: 100, duration: 0.8, ease: "power3.inOut" },
         "<",
+      ).set(
+        rootRef.current,
+        { pointerEvents: "none" },
+        "<",
+      ).to(
+        logoRef.current,
+        { opacity: 0, duration: 0.4, ease: "power1.out" },
+        "<",
       );
     });
 
     return () => ctx.revert();
-  }, [onComplete]);
+    // Deliberately mount-only: onComplete identity changes must not replay
+    // the intro (see onCompleteRef above).
+  }, []);
 
   return (
     <AnimatePresence>
       {visible && (
         <motion.div
+          ref={rootRef}
+          data-preloader-overlay
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.01 } }}
-          className="fixed inset-0 z-[9990] pointer-events-none select-none"
+          className="fixed inset-0 z-[9990] pointer-events-auto select-none"
           aria-hidden
         >
           {/* Top panel */}
@@ -122,7 +156,7 @@ export function Preloader({ onComplete }: PreloaderProps) {
             </div>
 
             {/* Counter */}
-            <div className="absolute bottom-10 left-10 flex items-end gap-3">
+            <div ref={counterWrapRef} className="absolute bottom-10 left-10 flex items-end gap-3">
               <span
                 ref={counterRef}
                 className="font-mono text-[clamp(4rem,12vw,9rem)] font-black leading-none text-text-primary tabular-nums"

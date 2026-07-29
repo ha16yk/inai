@@ -1,10 +1,10 @@
 import { test as base } from "@playwright/test";
 
 /**
- * Public pages are gated behind an intro animation: ClientShell only renders
- * children once the Preloader reports done, and it remembers that in
- * sessionStorage. Without this the tests measure the preloader — which looks
- * like a page that renders nothing.
+ * Public pages play a ~3s intro animation on the first visit of a session,
+ * remembered in sessionStorage. Content renders underneath it either way
+ * (ssr-public-html.spec.ts proves that), but tests that click things should
+ * not wait out the intro — so pretend it already played.
  */
 export const test = base.extend({
   page: async ({ page }, use) => {
