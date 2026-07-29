@@ -261,13 +261,16 @@ async function _middleware(request: NextRequest) {
     }
   }
 
+  // One lookup per request, reused by every gate below. It answers both "does
+  // this account still exist" and "what may it do"; asking twice would double
+  // the database round-trips on exactly the paths that gate the most.
+  const lookup: RoleLookup = user ? await getUserRole(user.id) : { status: "error" };
+  const role = roleOf(lookup);
+
   // A verified token whose account no longer exists: end the session before
   // any route gate gets to interpret a missing profile as a plain client.
-  if (user) {
-    const lookup = await getUserRole(user.id);
-    if (lookup.status === "missing") {
-      return signOutResponse(request, "/auth/signin");
-    }
+  if (user && lookup.status === "missing") {
+    return signOutResponse(request, "/auth/signin");
   }
 
   // ── Layer 2b: /dashboard — clients only ──────────────────────────────────
@@ -278,7 +281,6 @@ async function _middleware(request: NextRequest) {
       url.searchParams.set("next", pathname);
       return NextResponse.redirect(url);
     }
-    const role = roleOf(await getUserRole(user.id));
     if (role === "admin") {
       const url = request.nextUrl.clone();
       url.pathname = "/admin";
@@ -293,7 +295,6 @@ async function _middleware(request: NextRequest) {
 
   // ── Layer 2c: Auth pages — redirect already-logged-in users ──────────────
   if ((pathname === "/auth/signin" || pathname === "/auth/signup") && user) {
-    const role = roleOf(await getUserRole(user.id));
     const url = request.nextUrl.clone();
     url.pathname = role === "admin" ? "/admin" : role === "developer" ? "/developer" : "/dashboard";
     return NextResponse.redirect(url);
@@ -306,7 +307,6 @@ async function _middleware(request: NextRequest) {
       url.pathname = "/auth/signin";
       return NextResponse.redirect(url);
     }
-    const role = roleOf(await getUserRole(user.id));
     if (role === "admin") {
       const url = request.nextUrl.clone();
       url.pathname = "/admin";
@@ -329,7 +329,6 @@ async function _middleware(request: NextRequest) {
       url.search = "";
       return NextResponse.redirect(url);
     }
-    const role = roleOf(await getUserRole(user.id));
     if (role !== "admin") {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
