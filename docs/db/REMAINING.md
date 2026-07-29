@@ -136,6 +136,15 @@ self-hosted stack, then updating the four GitHub Actions secrets and the Vercel
 environment. The new post-deploy check in `deploy.yml` will fail the deploy if
 the configured Supabase host does not resolve, so this cannot silently recur.
 
+Deploy-day checklist item, recorded 2026-07-29: **rotate `JWT_SECRET` on the
+self-hosted stack before it faces the internet.** The value in
+`frontend/.env.example` is the public demo secret every local CLI stack ships
+with; an instance that keeps it accepts the well-known demo `service_role`
+token — a full RLS bypass — until 2032. The CI secret scan deliberately
+allowlists the demo tokens ONLY inside `frontend/.env.example`
+(`.gitleaks.toml`), so the same tokens appearing in any deploy config will
+fail CI.
+
 ## ~~8. The public site renders nothing server-side~~ — DONE
 
 Found while writing the e2e specs: `ClientShell` only renders `children` after

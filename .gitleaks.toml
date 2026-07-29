@@ -1,0 +1,34 @@
+# Config for the CI secret scan (gitleaks 8.24.x). Extends the default
+# ruleset; nothing is disabled.
+#
+# Learned empirically on 8.24.3, worth keeping: at root level only the
+# SINGULAR [allowlist] table works — a root [[allowlists]] array parses and is
+# silently ignored. And a root allowlist is GLOBAL: a value-only entry there
+# hides the matched secret in every file, forever. So the exemption below is
+# rule-level, and both path- and value-scoped (condition = "AND").
+
+[extend]
+useDefault = true
+
+# The default `jwt` rule, re-declared identically so it can carry a scoped
+# allowlist (an [[rules]] entry reusing a default id replaces that rule).
+[[rules]]
+id = "jwt"
+description = "Uncovered a JSON Web Token, which may lead to unauthorized access to web applications and sensitive user data."
+regex = '''\b(ey[a-zA-Z0-9]{17,}\.ey[a-zA-Z0-9\/\\_-]{17,}\.(?:[a-zA-Z0-9\/\\_-]{10,}={0,2})?)(?:[\x60'"\s;]|\\[nr]|$)'''
+entropy = 3
+keywords = ["ey"]
+
+# The two local Supabase demo JWTs (iss "supabase-demo"), allowed ONLY in
+# frontend/.env.example. The same tokens anywhere else still fail the scan on
+# purpose: this project's production plan is a SELF-HOSTED Supabase stack, and
+# an instance that keeps the demo JWT_SECRET accepts the "demo" service_role
+# token as a full RLS bypass until 2032 — JWT_SECRET must be rotated at
+# deploy time.
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''frontend/\.env\.example$''']
+regexes = [
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9\.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0''',
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0\.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU''',
+]
