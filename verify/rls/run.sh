@@ -15,7 +15,9 @@ cd "$(dirname "$0")/../.." || exit 1
 
 API="${SUPABASE_API_URL:-http://127.0.0.1:54321}"
 DB="${SUPABASE_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
-ANON="${SUPABASE_ANON_KEY:-$(grep -m1 '^NEXT_PUBLIC_SUPABASE_ANON_KEY=' frontend/.env.local | cut -d= -f2-)}"
+ANON="${SUPABASE_ANON_KEY:-$(grep -m1 '^NEXT_PUBLIC_SUPABASE_ANON_KEY=' frontend/.env.local 2>/dev/null | cut -d= -f2-)}"
+ANON="${ANON%\"}"; ANON="${ANON#\"}"   # tolerate dotenv-style quoting
+[ -n "$ANON" ] || { echo "FATAL: anon key is empty — export SUPABASE_ANON_KEY or create frontend/.env.local" >&2; exit 2; }
 PASS="Sup3rSecret!23"
 fails=0
 
@@ -23,10 +25,18 @@ jqf() { python3 -c "import sys,json;d=json.load(sys.stdin);print($1)" 2>/dev/nul
 
 signup() { # $1 = label -> prints "<id> <token>"
   local email="rls-$1-$$-$(date +%s%N)@example.test"
-  local r
+  local r id tok
   r=$(curl -s -X POST "$API/auth/v1/signup" -H "apikey: $ANON" -H "Content-Type: application/json" \
         -d "{\"email\":\"$email\",\"password\":\"$PASS\",\"data\":{\"full_name\":\"$1\"}}")
-  echo "$(echo "$r" | jqf "(d.get('user') or {}).get('id','')") $(echo "$r" | jqf "d.get('access_token','')")"
+  id=$(echo "$r" | jqf "((d.get('user') or d) or {}).get('id','')")
+  # enable_confirmations=true (matching production) means signup returns no
+  # session; confirm directly in the database, then log in for a real token.
+  # psql stderr stays visible: a silent confirm failure would surface as a
+  # confusing token failure two steps later.
+  [ -n "$id" ] && psql "$DB" -qAtc "update auth.users set email_confirmed_at=now() where id='$id'" >/dev/null
+  tok=$(curl -s -X POST "$API/auth/v1/token?grant_type=password" -H "apikey: $ANON" -H "Content-Type: application/json" \
+        -d "{\"email\":\"$email\",\"password\":\"$PASS\"}" | jqf "d.get('access_token','')")
+  echo "$id $tok"
 }
 
 check() { # $1 = description, $2 = "blocked" if the exploit failed as it should
@@ -38,11 +48,13 @@ check() { # $1 = description, $2 = "blocked" if the exploit failed as it should
   fi
 }
 
-read -r VID _VTOK <<<"$(signup victim)"
-read -r AID ATOK  <<<"$(signup attacker)"
-[ -n "$VID" ] && [ -n "$ATOK" ] || { echo "FATAL: could not create test users — is the stack running?" >&2; exit 2; }
-VTOK=$(curl -s -X POST "$API/auth/v1/token?grant_type=password" -H "apikey: $ANON" -H "Content-Type: application/json" \
-        -d "{\"email\":\"$(psql "$DB" -tAc "select email from auth.users where id='$VID'")\",\"password\":\"$PASS\"}" | jqf "d.get('access_token','')")
+# EVERY token is guarded: an empty token makes curl send an unauthenticated
+# request, whose 401 is indistinguishable from "the policy blocked it" — a
+# broken policy would score a vacuous BLOCKED.
+read -r VID VTOK <<<"$(signup victim)"
+read -r AID ATOK <<<"$(signup attacker)"
+[ -n "$VID" ] && [ -n "$VTOK" ] && [ -n "$AID" ] && [ -n "$ATOK" ] || {
+  echo "FATAL: could not create confirmed test users (needs gotrue signup + psql access to $DB)" >&2; exit 2; }
 
 A=(-H "apikey: $ANON" -H "Authorization: Bearer $ATOK" -H "Content-Type: application/json")
 V=(-H "apikey: $ANON" -H "Authorization: Bearer $VTOK" -H "Content-Type: application/json")
@@ -71,8 +83,11 @@ tot=$(psql "$DB" -tAc "select total_amd from invoices where client_id='$VID' lim
 [ "$tot" = "500000" ] && check "client rewrites their own invoice total" blocked || check "client rewrites their own invoice total" "total=$tot"
 
 echo "== SECURITY DEFINER reachability"
+# Count first: "no rows" and "zero-arg function" both print an empty args
+# string, and a dropped function must not pass as a hardened one.
+nfun=$(psql "$DB" -tAc "select count(*) from pg_proc where proname='mark_notifications_read'")
 args=$(psql "$DB" -tAc "select pg_get_function_identity_arguments(oid) from pg_proc where proname='mark_notifications_read'")
-[ -z "$args" ] && check "mark_notifications_read takes another user's id" blocked || check "mark_notifications_read takes another user's id" "args=($args)"
+[ "$nfun" = "1" ] && [ -z "$args" ] && check "mark_notifications_read takes another user's id" blocked || check "mark_notifications_read takes another user's id" "count=$nfun args=($args)"
 curl -s -X POST "${A[@]}" "$API/rest/v1/rpc/mark_notifications_read" -d '{}' >/dev/null
 still=$(psql "$DB" -tAc "select is_read from notifications where client_id='$VID' limit 1")
 [ "$still" = "f" ] && check "attacker marks victim's notifications read" blocked || check "attacker marks victim's notifications read" "is_read=$still"
