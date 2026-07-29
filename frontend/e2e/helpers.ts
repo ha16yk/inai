@@ -79,7 +79,15 @@ export async function deleteUserByEmail(email: string) {
   if (user) await db.auth.admin.deleteUser(user.id).catch(() => {});
 }
 
-/** Delete every user this worker created. Call from afterAll. */
+/** How old a stray e2e user must be before a later run sweeps it. */
+const STALE_USER_MS = 60 * 60_000;
+
+/**
+ * Delete every user this worker created, plus any e2e user left behind by an
+ * earlier run. The per-worker list is lost whenever a run dies abnormally — an
+ * interrupted suite, a crashed worker — so without the sweep the local
+ * database slowly fills with sessions that look real to anything auditing it.
+ */
 export async function cleanupUsers() {
   const db = serviceClient();
   for (const id of createdUserIds.splice(0)) {
@@ -87,6 +95,20 @@ export async function cleanupUsers() {
       // Best-effort: a leftover e2e user in a local database is annoying,
       // not dangerous, and must not fail the suite.
     });
+  }
+
+  try {
+    const { data } = await db.auth.admin.listUsers({ page: 1, perPage: 200 });
+    const cutoff = Date.now() - STALE_USER_MS;
+    for (const user of data?.users ?? []) {
+      // Only our own prefix, and only once it is too old to belong to a
+      // concurrently running worker.
+      if (!user.email?.startsWith("e2e-")) continue;
+      if (Date.parse(user.created_at) > cutoff) continue;
+      await db.auth.admin.deleteUser(user.id).catch(() => {});
+    }
+  } catch {
+    // Sweeping is housekeeping; never fail a suite over it.
   }
 }
 
