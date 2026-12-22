@@ -84,14 +84,10 @@ export default function PayInvoicePage() {
         return;
       }
 
-      const { data: { publicUrl } } = supabase.storage
-        .from("payment-proofs")
-        .getPublicUrl(path);
-
       const res = await fetch(`/api/billing/invoices/${id}/proof`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ proof_url: publicUrl }),
+        body: JSON.stringify({ proof_path: path }),
       });
 
       if (res.ok) {

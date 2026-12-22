@@ -34,11 +34,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  if (!UUID_RE.test(id)) return NextResponse.json([], { status: 200 });
+  if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
   const db = await svc();
-  // Verify this task belongs to this client
-  const { data: task, error: taskErr } = await db.from("client_tasks").select("id").eq("id", id).eq("client_id", user.id).single();
+  const { data: task, error: taskErr } = await db.from("client_tasks").select("id").eq("id", id).eq("client_id", user.id).maybeSingle();
   if (taskErr) return NextResponse.json({ error: taskErr.message }, { status: 500 });
   if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 

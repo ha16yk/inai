@@ -9,11 +9,11 @@ import { BracketLabel } from "@/components/ui/BracketLabel";
 import { staggerContainer, staggerItem } from "@/lib/animations";
 import { useT } from "@/lib/i18n";
 
-export function HeroSection() {
+export function HeroSection({ solutionCount }: { solutionCount: number | null }) {
   const t = useT();
 
   const STATS = [
-    { display: "34+",  label: t("hero.stats.solutions")  },
+    { display: solutionCount == null ? "—" : String(solutionCount), label: t("hero.stats.solutions") },
     { display: "120+", label: t("hero.stats.clients")    },
     { display: "6",    label: t("hero.stats.industries") },
     { display: "98%",  label: t("hero.stats.uptime")     },

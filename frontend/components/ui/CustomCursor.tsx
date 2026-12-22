@@ -15,6 +15,7 @@ export function CustomCursor() {
   const animate = useCallback(() => {
     if (typeof window === "undefined") return;
     if (window.matchMedia("(pointer: coarse)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const dot = dotRef.current!;
     const ring = ringRef.current!;
@@ -26,8 +27,6 @@ export function CustomCursor() {
     let currentMode = "default";
     let visible = false;
     let raf = 0;
-
-    document.documentElement.style.cursor = "none";
 
     function tick() {
       dx += (mx - dx) * 0.35;

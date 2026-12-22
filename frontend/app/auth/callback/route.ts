@@ -1,12 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
+import { creditReferral } from "@/lib/auth/credit-referral";
 
 // Layer 3 — Allowed post-auth redirect destinations.
 // Only allow internal paths to prevent open-redirect attacks.
 const ALLOWED_NEXT_PATHS = ["/dashboard", "/developer", "/admin", "/solutions", "/"];
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function sanitizeNext(next: string | null): string {
   if (!next) return "/dashboard";
@@ -19,62 +18,6 @@ function sanitizeNext(next: string | null): string {
     return next;
   }
   return "/dashboard";
-}
-
-/**
- * If the browser carries an `inai_ref` cookie, credit the referrer by
- * inserting a referrals row. Uses the service role so it bypasses RLS on
- * the new user's very first session. No-op if already credited.
- */
-async function creditReferral(
-  refCode: string,
-  newUserId: string,
-  newUserEmail: string,
-) {
-  const db = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { cookies: { getAll: () => [], setAll: () => {} } },
-  );
-
-  // Resolve referrer_id: match profiles.referral_code, or treat the cookie
-  // value as a direct profile UUID (legacy fallback).
-  let referrerId: string | null = null;
-
-  const { data: byCode } = await db
-    .from("profiles")
-    .select("id")
-    .eq("referral_code", refCode)
-    .maybeSingle();
-  if (byCode?.id) referrerId = byCode.id as string;
-
-  if (!referrerId && UUID_RE.test(refCode)) {
-    const { data: byId } = await db
-      .from("profiles")
-      .select("id")
-      .eq("id", refCode)
-      .maybeSingle();
-    if (byId?.id) referrerId = byId.id as string;
-  }
-
-  if (!referrerId || referrerId === newUserId) return;
-
-  // Avoid duplicating if this callback fires twice
-  const { data: existing } = await db
-    .from("referrals")
-    .select("id")
-    .eq("referrer_id", referrerId)
-    .eq("referred_client_id", newUserId)
-    .maybeSingle();
-  if (existing) return;
-
-  await db.from("referrals").insert({
-    referrer_id: referrerId,
-    referred_email: newUserEmail,
-    referred_client_id: newUserId,
-    status: "signed_up",
-    reward_granted: false,
-  });
 }
 
 export async function GET(request: NextRequest) {

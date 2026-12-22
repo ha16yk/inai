@@ -420,12 +420,12 @@ export default function DeveloperTasksPage() {
 
   async function updateMyStatus(id: string, status: DevTask["status"]) {
     setUpdating(id);
-    await fetch(`/api/developer/tasks/${id}`, {
+    const res = await fetch(`/api/developer/tasks/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
-    setMyTasks(prev => prev.map(t => t.id === id ? { ...t, status } : t));
+    if (res.ok) setMyTasks(prev => prev.map(t => t.id === id ? { ...t, status } : t));
     setUpdating(null);
   }
 
@@ -436,12 +436,12 @@ export default function DeveloperTasksPage() {
 
   async function updateClientStatus(id: string, status: ClientTask["status"]) {
     setUpdating(id);
-    await fetch("/api/developer/client-tasks", {
+    const res = await fetch("/api/developer/client-tasks", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status }),
     });
-    setClientTasks(prev => prev.map(t => t.id === id ? { ...t, status } : t));
+    if (res.ok) setClientTasks(prev => prev.map(t => t.id === id ? { ...t, status } : t));
     setUpdating(null);
   }
 

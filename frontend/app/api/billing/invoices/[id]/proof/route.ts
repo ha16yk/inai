@@ -62,9 +62,10 @@ export async function POST(
     return NextResponse.json({ detail: "Invalid request body" }, { status: 400 });
   }
 
-  const proofUrl = typeof body.proof_url === "string" ? body.proof_url.trim() : "";
-  if (!proofUrl || !/^https?:\/\//i.test(proofUrl) || proofUrl.length > 2048) {
-    return NextResponse.json({ detail: "Invalid proof_url" }, { status: 400 });
+  const proofPath = typeof body.proof_path === "string" ? body.proof_path.trim() : "";
+  const owned = proofPath.startsWith(`proofs/${user.id}/`) && !proofPath.includes("..");
+  if (!owned || proofPath.length > 500) {
+    return NextResponse.json({ detail: "Invalid proof_path" }, { status: 400 });
   }
 
   const db = svc();
@@ -90,7 +91,7 @@ export async function POST(
   const { error } = await db
     .from("invoices")
     .update({
-      payment_proof_url: proofUrl,
+      payment_proof_url: proofPath,
       status: "pending_review",
     })
     .eq("id", id);

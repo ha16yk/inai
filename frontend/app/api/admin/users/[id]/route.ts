@@ -161,14 +161,10 @@ export async function PATCH(
     if (!body.role || !allowed.includes(body.role)) {
       return NextResponse.json({ error: "Invalid role" }, { status: 400 });
     }
-    // Update auth metadata (always works) + profiles table (best-effort)
-    const [, profileUpdate] = await Promise.all([
-      db.auth.admin.updateUserById(id, { app_metadata: { role: body.role } }),
-      db.from("profiles").update({ role: body.role }).eq("id", id),
-    ]);
-    // If profiles constraint doesn't allow the new role yet, still succeed
-    // (auth metadata is the source of truth for routing)
-    void profileUpdate;
+    // profiles.role is the only gate. Auth metadata is client-adjacent and is
+    // not consulted by middleware or the page guards.
+    const { error } = await db.from("profiles").update({ role: body.role }).eq("id", id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true, role: body.role });
   }
 

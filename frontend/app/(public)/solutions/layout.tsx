@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { countPublishedSolutions } from "@/lib/data/solutions.server";
+import { CatalogueError, countPublishedSolutions } from "@/lib/data/solutions.server";
 
 /**
  * The count is computed, never written down. It had drifted to four different
@@ -8,7 +8,12 @@ import { countPublishedSolutions } from "@/lib/data/solutions.server";
  * dictionaries — and 6 actually rendered.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const count = await countPublishedSolutions();
+  let count = 0;
+  try {
+    count = await countPublishedSolutions();
+  } catch (err) {
+    if (!(err instanceof CatalogueError)) throw err;
+  }
   const phrase = count > 0
     ? `${count} production-ready AI solutions`
     : "production-ready AI solutions";

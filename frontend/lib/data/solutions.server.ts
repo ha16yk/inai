@@ -60,6 +60,13 @@ function publicClient() {
   );
 }
 
+export class CatalogueError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CatalogueError";
+  }
+}
+
 export async function listSolutions(
   opts: { category?: string; publishedOnly?: boolean } = {},
 ): Promise<SolutionRow[]> {
@@ -70,10 +77,8 @@ export async function listSolutions(
 
   const { data, error } = await query.order("is_featured", { ascending: false }).order("slug");
   if (error) {
-    // Surface it in logs — a silent [] here is what let the sitemap advertise
-    // URLs that 404 for months.
     console.error("[solutions] list failed:", error.message);
-    return [];
+    throw new CatalogueError(error.message);
   }
   return (data ?? []) as unknown as SolutionRow[];
 }
@@ -87,7 +92,7 @@ export async function getSolutionBySlug(slug: string): Promise<SolutionRow | nul
     .maybeSingle();
   if (error) {
     console.error("[solutions] lookup failed:", error.message);
-    return null;
+    throw new CatalogueError(error.message);
   }
   return (data ?? null) as unknown as SolutionRow | null;
 }
@@ -99,7 +104,7 @@ export async function countPublishedSolutions(): Promise<number> {
     .eq("is_published", true);
   if (error) {
     console.error("[solutions] count failed:", error.message);
-    return 0;
+    throw new CatalogueError(error.message);
   }
   return count ?? 0;
 }

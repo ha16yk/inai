@@ -219,7 +219,7 @@ export default function NewSolutionPage() {
         <Row label="Demo Type">
           <select value={form.demo_type} onChange={(e) => set("demo_type", e.target.value)} className={inputCls}>
             <option value="">— none —</option>
-            {["crm", "voice", "automation", "vision", "erp", "analytics"].map((d) => (
+            {["crm", "voice", "automation", "cv", "erp", "analytics"].map((d) => (
               <option key={d} value={d}>{d}</option>
             ))}
           </select>

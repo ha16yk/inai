@@ -59,7 +59,7 @@ export default function EditSolutionPage({ params }: { params: Promise<{ id: str
           pricing_tier:      String(d.pricing_tier      ?? "starter"),
           pricing_from:      d.pricing_from != null ? String(d.pricing_from) : "",
           roi_estimate:      String(d.roi_estimate      ?? ""),
-          demo_type:         String(d.demo_type         ?? ""),
+          demo_type:         String(d.demo_type === "vision" ? "cv" : (d.demo_type ?? "")),
           is_featured:       Boolean(d.is_featured),
           is_published:      Boolean(d.is_published),
         });
@@ -219,7 +219,7 @@ export default function EditSolutionPage({ params }: { params: Promise<{ id: str
         <Row label="Demo Type">
           <select value={form.demo_type} onChange={e => set("demo_type", e.target.value)} className={inputCls}>
             <option value="">— none —</option>
-            {["crm", "voice", "automation", "vision", "erp", "analytics"].map(d => (
+            {["crm", "voice", "automation", "cv", "erp", "analytics"].map(d => (
               <option key={d} value={d}>{d}</option>
             ))}
           </select>

@@ -55,6 +55,6 @@ export async function GET() {
       email: emailMap[c.id] ?? "",
     }))
   );
-  response.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=60");
+  response.headers.set("Cache-Control", "private, no-store");
   return response;
 }

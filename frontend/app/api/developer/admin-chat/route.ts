@@ -32,7 +32,7 @@ async function getDevUser() {
     { cookies: { getAll: () => [], setAll: () => {} } },
   );
   const { data: profile } = await svc.from("profiles").select("role").eq("id", userId).single();
-  if (!profile || profile.role !== "developer") return null;
+  if (!profile || !["developer", "admin"].includes(profile.role as string)) return null;
   return { id: userId };
 }
 
@@ -51,14 +51,13 @@ export async function GET() {
   const db = svc();
   const { data, error } = await db
     .from("dev_messages")
-    .select("id, developer_id, sender_role, content, read_at, created_at")
+    .select("id, developer_id, sender_role, content, media_path, media_type, read_at, created_at")
     .eq("developer_id", user.id)
     .order("created_at", { ascending: true })
     .limit(200);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  // Mark admin messages as read
-  void db
+  await db
     .from("dev_messages")
     .update({ read_at: new Date().toISOString() })
     .eq("developer_id", user.id)

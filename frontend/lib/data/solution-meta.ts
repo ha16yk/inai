@@ -37,6 +37,13 @@ export interface Solution {
   pricing_tier: PricingTier;
   demo_type?:   string;
   featured?:    boolean;
+  locales?:     Partial<Record<"en" | "hy" | "ru", {
+    title: string;
+    short_desc: string;
+    long_desc: string;
+    pain_points: string[];
+    features: string[];
+  }>>;
 }
 
 export const CATEGORY_META: Record<Category, { label: string; accent: string; icon: string }> = {
@@ -87,21 +94,52 @@ function localisedList(
  * Keeping this adapter means the components did not have to be rewritten when
  * the catalogue moved out of a static file.
  */
+export function solutionIn(s: Solution, lang: string): Solution {
+  const pack = (lang === "hy" || lang === "ru" || lang === "en") ? s.locales?.[lang] : undefined;
+  if (!pack?.title) return s;
+  return { ...s, ...pack };
+}
+
 export function toSolution(row: SolutionRow, lang: string = "en"): Solution {
   const complexity = Math.min(5, Math.max(1, row.complexity_rating ?? 3)) as Complexity;
+  const locales = {
+    en: {
+      title: localised(row.title_en, null, null, "en"),
+      short_desc: localised(row.short_desc_en, null, null, "en"),
+      long_desc: localised(row.long_desc_en, null, null, "en"),
+      pain_points: localisedList(row.pain_points_en, null, null, "en"),
+      features: localisedList(row.features_en, null, null, "en"),
+    },
+    hy: {
+      title: localised(row.title_en, row.title_hy, null, "hy"),
+      short_desc: localised(row.short_desc_en, row.short_desc_hy, null, "hy"),
+      long_desc: localised(row.long_desc_en, row.long_desc_hy, null, "hy"),
+      pain_points: localisedList(row.pain_points_en, row.pain_points_hy, null, "hy"),
+      features: localisedList(row.features_en, row.features_hy, null, "hy"),
+    },
+    ru: {
+      title: localised(row.title_en, null, row.title_ru, "ru"),
+      short_desc: localised(row.short_desc_en, null, row.short_desc_ru, "ru"),
+      long_desc: localised(row.long_desc_en, null, row.long_desc_ru, "ru"),
+      pain_points: localisedList(row.pain_points_en, null, row.pain_points_ru, "ru"),
+      features: localisedList(row.features_en, null, row.features_ru, "ru"),
+    },
+  };
+  const chosen = locales[lang === "hy" || lang === "ru" ? lang : "en"];
   return {
     slug:         row.slug,
     category:     (row.category as Category) ?? FALLBACK_CATEGORY,
-    title:        localised(row.title_en, row.title_hy, row.title_ru, lang),
-    short_desc:   localised(row.short_desc_en, row.short_desc_hy, row.short_desc_ru, lang),
-    long_desc:    localised(row.long_desc_en, row.long_desc_hy, row.long_desc_ru, lang),
-    pain_points:  localisedList(row.pain_points_en, row.pain_points_hy, row.pain_points_ru, lang),
-    features:     localisedList(row.features_en, row.features_hy, row.features_ru, lang),
     industries:   row.industries ?? [],
     complexity,
     roi_estimate: row.roi_estimate ?? "",
     pricing_tier: (row.pricing_tier as PricingTier) ?? FALLBACK_PRICING,
     demo_type:    row.demo_type ?? undefined,
     featured:     row.is_featured,
+    locales,
+    title:        chosen.title,
+    short_desc:   chosen.short_desc,
+    long_desc:    chosen.long_desc,
+    pain_points:  chosen.pain_points,
+    features:     chosen.features,
   };
 }

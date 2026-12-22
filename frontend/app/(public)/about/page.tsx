@@ -5,13 +5,21 @@ import { BracketLabel } from "@/components/ui/BracketLabel";
 import { Card3D } from "@/components/ui/Card3D";
 
 import { ClientFloatingOrb } from "@/components/3d/ClientWrappers";
+import { CatalogueError, countPublishedSolutions } from "@/lib/data/solutions.server";
 
 export const metadata: Metadata = {
   title: "About InAi",
   description: "InAi is an Armenian AI solutions company building ready-to-deploy AI products for businesses worldwide.",
 };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  let solutionCount = "—";
+  try {
+    solutionCount = String(await countPublishedSolutions());
+  } catch (err) {
+    if (!(err instanceof CatalogueError)) throw err;
+  }
+
   return (
     <>
       <Navbar />
@@ -39,7 +47,7 @@ export default function AboutPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
                 { label: "Founded", value: "2024", sub: "Yerevan, AM", accent: "#00d4d0" },
-                { label: "Solutions", value: "34+", sub: "Ready to deploy", accent: "#a855f7" },
+                { label: "Solutions", value: solutionCount, sub: "Ready to deploy", accent: "#a855f7" },
                 { label: "Clients", value: "120+", sub: "Across 6 industries", accent: "#34d399" },
               ].map(({ label, value, sub, accent }) => (
                 <Card3D key={label} accent={accent}>

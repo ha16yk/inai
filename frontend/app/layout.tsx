@@ -12,6 +12,7 @@ import { ChatWidget } from "@/components/chat/ChatWidget";
 import { LanguageProvider } from "@/lib/i18n";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { CsrfBootstrap } from "@/components/providers/CsrfBootstrap";
+import { CreditReferral } from "@/components/auth/CreditReferral";
 
 // Body font — clean, highly readable
 const dmSans = DM_Sans({
@@ -123,6 +124,7 @@ export default function RootLayout({
       </head>
       <body className="bg-bg-base text-text-primary font-body antialiased overflow-x-hidden">
         <CsrfBootstrap />
+        <CreditReferral />
         <ThemeProvider>
         <LanguageProvider>
           <ToastProvider>

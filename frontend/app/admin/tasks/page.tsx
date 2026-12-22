@@ -86,6 +86,7 @@ export default function AdminTasksPage() {
   const [clients, setClients]     = useState<ClientProfile[]>([]);
   const [developers, setDevelopers] = useState<Developer[]>([]);
   const [loading, setLoading]     = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [filter, setFilter]       = useState<"all" | Task["status"]>("all");
 
   // New task form
@@ -109,14 +110,16 @@ export default function AdminTasksPage() {
 
   useEffect(() => {
     Promise.all([
-      fetch("/api/admin/client-tasks").then(r => r.json()),
-      fetch("/api/admin/clients").then(r => r.json()).catch(() => []),
-      fetch("/api/admin/developers").then(r => r.json()).catch(() => []),
-    ]).then(([t, c, d]) => {
+      fetch("/api/admin/client-tasks"),
+      fetch("/api/admin/clients"),
+      fetch("/api/admin/developers"),
+    ]).then(async ([tr, cr, dr]) => {
+      if (!tr.ok || !cr.ok || !dr.ok) throw new Error("load failed");
+      const [t, c, d] = await Promise.all([tr.json(), cr.json(), dr.json()]);
       setTasks(Array.isArray(t) ? t : []);
       setClients(Array.isArray(c) ? c : []);
       setDevelopers(Array.isArray(d) ? d : []);
-    }).finally(() => setLoading(false));
+    }).catch(() => setLoadError(true)).finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -227,6 +230,9 @@ export default function AdminTasksPage() {
       {/* Left panel — task list */}
       <div className="flex flex-col flex-1 min-w-0 lg:overflow-hidden">
         {/* Header */}
+        {loadError && (
+          <p className="px-4 md:px-6 pt-4 font-mono text-xs text-red-400">Could not load tasks.</p>
+        )}
         <div className="px-4 md:px-6 pt-6 pb-4 border-b border-bg-border flex items-center justify-between gap-4 shrink-0">
           <div>
             <BracketLabel>{t("admin.tasks.badge")}</BracketLabel>

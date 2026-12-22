@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { BracketLabel } from "@/components/ui/BracketLabel";
@@ -13,9 +12,11 @@ const AutomationDemo = dynamic(() => import("@/components/demos/AutomationDemo")
 const CVDemo         = dynamic(() => import("@/components/demos/CVDemo").then((m) => m.CVDemo),         { ssr: false });
 const ERPDemo        = dynamic(() => import("@/components/demos/ERPDemo").then((m) => m.ERPDemo),        { ssr: false });
 const AnalyticsDemo  = dynamic(() => import("@/components/demos/AnalyticsDemo").then((m) => m.AnalyticsDemo), { ssr: false });
+import { useLanguage } from "@/lib/i18n";
 import {
   categoryMeta,
   pricingMeta,
+  solutionIn,
   type Solution,
 } from "@/lib/data/solution-meta";
 
@@ -61,16 +62,15 @@ interface SolutionDetailProps {
   similar: Solution[];
 }
 
-export function SolutionDetail({ solution: s, similar }: SolutionDetailProps) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+export function SolutionDetail({ solution, similar }: SolutionDetailProps) {
+  const { lang } = useLanguage();
+  const s = solutionIn(solution, lang);
+  const similarLocal = similar.map((item) => solutionIn(item, lang));
 
   const cat     = categoryMeta(s.category);
   const pricing = pricingMeta(s.pricing_tier);
   const demoKey = s.demo_type ?? CATEGORY_DEMO_FALLBACK[s.category] ?? null;
   const DemoComponent = demoKey ? (DEMO_MAP[demoKey] ?? null) : null;
-
-  if (!mounted) return null;
 
   return (
     <div className="flex flex-col">
@@ -256,7 +256,7 @@ export function SolutionDetail({ solution: s, similar }: SolutionDetailProps) {
       </section>
 
       {/* ── Features ───────────────────────────────────────────────────── */}
-      <section className="py-20 px-6">
+      {s.features.length > 0 && <section className="py-20 px-6">
         <div className="max-w-7xl mx-auto flex flex-col gap-12">
           <div className="flex flex-col gap-3">
             <BracketLabel variant={s.category === "crm" ? "cyan" : s.category === "ai_agents" ? "violet" : "default"}>
@@ -282,7 +282,7 @@ export function SolutionDetail({ solution: s, similar }: SolutionDetailProps) {
             ))}
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* ── Live Demo ──────────────────────────────────────────────────── */}
       {DemoComponent && (
@@ -375,7 +375,7 @@ export function SolutionDetail({ solution: s, similar }: SolutionDetailProps) {
               </Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-bg-border">
-              {similar.map((sim) => {
+              {similarLocal.map((sim) => {
                 const simPricing = pricingMeta(sim.pricing_tier);
                 return (
                   <Link

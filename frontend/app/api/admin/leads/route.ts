@@ -25,6 +25,6 @@ export async function GET() {
     .limit(200);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const response = NextResponse.json(data ?? []);
-  response.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=60");
+  response.headers.set("Cache-Control", "private, no-store");
   return response;
 }

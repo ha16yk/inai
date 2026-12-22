@@ -1,5 +1,5 @@
 import { SolutionsBrowser } from "@/components/solutions/SolutionsBrowser";
-import { listSolutions } from "@/lib/data/solutions.server";
+import { CatalogueError, listSolutions } from "@/lib/data/solutions.server";
 import { toSolution } from "@/lib/data/solution-meta";
 
 // Server component: reads the catalogue, hands it to the client browser.
@@ -8,6 +8,15 @@ import { toSolution } from "@/lib/data/solution-meta";
 export const revalidate = 300;
 
 export default async function SolutionsPage() {
-  const solutions = (await listSolutions()).map((row) => toSolution(row));
-  return <SolutionsBrowser solutions={solutions} />;
+  try {
+    const solutions = (await listSolutions()).map((row) => toSolution(row));
+    return <SolutionsBrowser solutions={solutions} />;
+  } catch (err) {
+    if (!(err instanceof CatalogueError)) throw err;
+    return (
+      <p className="max-w-7xl mx-auto px-6 py-24 font-mono text-sm text-text-muted">
+        The catalogue could not be loaded. Refresh the page in a moment.
+      </p>
+    );
+  }
 }

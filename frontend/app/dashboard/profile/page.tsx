@@ -140,7 +140,11 @@ export default function ProfilePage() {
     setDeleting(true);
     setDeleteError("");
     try {
-      const res = await fetch("/api/clients/delete-account", { method: "DELETE" });
+      const res = await fetch("/api/clients/delete-account", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "DELETE" }),
+      });
       if (res.ok) {
         await signOut();
         router.push("/");

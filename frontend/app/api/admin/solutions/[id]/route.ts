@@ -99,9 +99,10 @@ export async function PATCH(
   }
 
   if (typeof body.demo_type === "string") {
-    if (body.demo_type && !VALID_DEMO_TYPES.includes(body.demo_type))
+    const demoType = body.demo_type === "vision" ? "cv" : body.demo_type;
+    if (demoType && !VALID_DEMO_TYPES.includes(demoType))
       return NextResponse.json({ error: "Invalid demo_type" }, { status: 400 });
-    patch.demo_type = body.demo_type || null;
+    patch.demo_type = demoType || null;
   }
 
   if (typeof body.pricing_from === "number") patch.pricing_from = body.pricing_from > 0 ? Math.round(body.pricing_from) : null;

@@ -55,6 +55,9 @@ export async function POST(req: NextRequest) {
     : [];
 
   const user = await getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   // Rate-limit check
   if (user) {

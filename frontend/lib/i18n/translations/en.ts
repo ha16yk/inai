@@ -294,7 +294,7 @@ export const en = {
     },
     browse: "Browse Solutions",
     searchPlaceholder: "Search by name or description...",
-    allCount: "All (12)",
+    allCount: "All",
     count: "solutions found",
     clearFilters: "Clear filters ×",
     noMatch: "No solutions match your filters.",
@@ -306,7 +306,7 @@ export const en = {
     cta: {
       notSure: "Not sure which fits you?",
       findMatch: "Let AI Find Your Match",
-      findMatchSub: "Answer 20 questions about your business. Our AI will identify the exact solutions — or custom build — that fit your situation.",
+      findMatchSub: "Answer 11 questions about your business. Our AI will identify the exact solutions — or custom build — that fit your situation.",
       startDiscovery: "Start AI Discovery →",
       knowWhat: "Already know what you want?",
       getQuote: "Get a Custom Quote",
@@ -317,7 +317,10 @@ export const en = {
   discover: {
     badge: "AI Discovery",
     pageTitle: "Find Your Perfect Solution.",
-    pageSub: "Answer 20 questions about your business and challenge. We'll surface the exact solutions that match your use case.",
+    pageSub: "Answer 11 questions about your business and challenge. We'll surface the exact solutions that match your use case.",
+    priority: { high: "High", medium: "Medium", low: "Low" },
+    loadError: "We couldn't load recommendations.",
+    retry: "Try again",
     progressRemaining: "min remaining",
     questionLabel: "Question",
     selectUpTo: "Select up to",
@@ -724,6 +727,7 @@ export const en = {
       notConfigured: "App is not configured. Check your .env.local file.",
       networkError: "Network error. Check your connection.",
       invalidCredentials: "Invalid email or password.",
+      emailNotConfirmed: "Confirm your email before signing in.",
     },
   },
   dashboard: {

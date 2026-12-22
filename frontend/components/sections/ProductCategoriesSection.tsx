@@ -515,18 +515,18 @@ function AnalyticsDemo({ step, t }: DemoT) {
 const CATEGORY_KEYS = ["crm", "agents", "automations", "vision", "erp", "analytics"] as const;
 type CategoryKey = typeof CATEGORY_KEYS[number];
 
-const CATEGORY_META: Record<CategoryKey, { icon: string; count: number; accent: string; catKey: string }> = {
-  crm:         { icon: "◈", count: 6, accent: "#00d4d0", catKey: "crm"             },
-  agents:      { icon: "◉", count: 6, accent: "#a855f7", catKey: "ai_agents"       },
-  automations: { icon: "◎", count: 6, accent: "#34d399", catKey: "automations"     },
-  vision:      { icon: "◑", count: 6, accent: "#60a5fa", catKey: "computer_vision" },
-  erp:         { icon: "◐", count: 5, accent: "#fb923c", catKey: "erp"             },
-  analytics:   { icon: "◌", count: 5, accent: "#f472b6", catKey: "analytics"       },
+const CATEGORY_META: Record<CategoryKey, { icon: string; accent: string; catKey: string }> = {
+  crm:         { icon: "◈", accent: "#00d4d0", catKey: "crm"             },
+  agents:      { icon: "◉", accent: "#a855f7", catKey: "ai_agents"       },
+  automations: { icon: "◎", accent: "#34d399", catKey: "automations"     },
+  vision:      { icon: "◑", accent: "#60a5fa", catKey: "computer_vision" },
+  erp:         { icon: "◐", accent: "#fb923c", catKey: "erp"             },
+  analytics:   { icon: "◌", accent: "#f472b6", catKey: "analytics"       },
 };
 
 const DEMOS: React.ComponentType<DemoT>[] = [CRMDemo, AgentsDemo, AutomationsDemo, VisionDemo, ERPDemo, AnalyticsDemo];
 
-export function ProductCategoriesSection() {
+export function ProductCategoriesSection({ counts }: { counts: Record<string, number> | null }) {
   const t = useT();
   const [activeIdx, setActiveIdx] = useState(0);
   const [step, setStep]           = useState(0);
@@ -612,7 +612,7 @@ export function ProductCategoriesSection() {
                       >
                         {lbl}
                       </span>
-                      <span className="text-[10px] text-text-muted font-mono whitespace-nowrap">{m.count} {t("productCategories.solutions")}</span>
+                      <span className="text-[10px] text-text-muted font-mono whitespace-nowrap">{counts ? (counts[m.catKey] ?? 0) : "—"} {t("productCategories.solutions")}</span>
                     </div>
                     <p className="text-[11px] text-text-muted leading-relaxed hidden lg:block">{d}</p>
                   </div>

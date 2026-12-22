@@ -228,6 +228,7 @@ export default function DiscoverPage() {
   const [multiSel, setMultiSel] = useState<string[]>([]);
   const [done, setDone]       = useState(false);
   const [recs, setRecs]       = useState<Recommendation[]>([]);
+  const [recsError, setRecsError] = useState(false);
   const [recsLoading, setRecsLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
 
@@ -266,6 +267,7 @@ export default function DiscoverPage() {
       setDone(true);
       const finalAnswers = next;
       setRecsLoading(true);
+      setRecsError(false);
       fetch("/api/discover", {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
@@ -283,12 +285,15 @@ export default function DiscoverPage() {
           anything_else:     finalAnswers.anything_else     ?? "",
         }),
       })
-        .then((r) => r.json())
-        .then((d: { recommendations?: Recommendation[]; session_id?: string | null }) => {
+        .then(async (r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.json() as Promise<{ recommendations?: Recommendation[]; session_id?: string | null }>;
+        })
+        .then((d) => {
           setRecs(d.recommendations ?? []);
           if (d.session_id) setSessionId(d.session_id);
         })
-        .catch(() => { /* show fallback UI */ })
+        .catch(() => setRecsError(true))
         .finally(() => setRecsLoading(false));
     }
   }
@@ -369,6 +374,17 @@ export default function DiscoverPage() {
                   {t("discover.done.analysing")}
                 </p>
               </div>
+            ) : recsError ? (
+              <div className="flex flex-col items-center gap-4 py-8">
+                <p className="font-body text-sm text-text-secondary">{t("discover.loadError")}</p>
+                <button
+                  type="button"
+                  className="font-mono text-xs tracking-widest uppercase border border-bg-border px-4 py-2"
+                  onClick={() => setDone(false)}
+                >
+                  {t("discover.retry")}
+                </button>
+              </div>
             ) : recs.length > 0 ? (
               <div className="flex flex-col gap-3">
                 {recs.map((rec, i) => (
@@ -386,10 +402,10 @@ export default function DiscoverPage() {
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <span className={`font-mono text-[9px] px-2 py-0.5 border tracking-widest uppercase ${priorityColor(rec.priority)}`}>
-                          {rec.priority}
+                          {rec.priority === "high" ? t("discover.priority.high") : rec.priority === "medium" ? t("discover.priority.medium") : t("discover.priority.low")}
                         </span>
                         <span className="font-mono text-[10px] text-text-muted tabular-nums">
-                          {rec.relevance_score}%
+                          {Math.round(rec.relevance_score * 100)}%
                         </span>
                       </div>
                     </div>

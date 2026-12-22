@@ -52,8 +52,7 @@ export async function GET() {
   // do not.
   const signed = await withSignedMedia(db, data ?? []);
 
-  // Mark developer/agent messages as read
-  void db
+  await db
     .from("support_messages")
     .update({ read_at: new Date().toISOString() })
     .eq("client_id", user.id)

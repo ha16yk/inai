@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     .maybeSingle();
   if (existingErr) return NextResponse.json({ error: existingErr.message }, { status: 500 });
   if (existing) {
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, duplicate: true });
   }
 
   const { data: inserted, error } = await supabase.from("leads").insert({

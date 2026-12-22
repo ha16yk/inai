@@ -46,8 +46,8 @@ function SignInContent() {
       );
       const { error: err } = await supabase.auth.signInWithPassword({ email, password });
       if (err) {
-        // Generic message — never reveal whether the email exists (prevents enumeration)
-        setError(t("auth.errors.invalidCredentials"));
+        const unconfirmed = err.message.toLowerCase().includes("email not confirmed") || err.code === "email_not_confirmed";
+        setError(t(unconfirmed ? "auth.errors.emailNotConfirmed" : "auth.errors.invalidCredentials"));
       } else {
         router.push(next);
       }

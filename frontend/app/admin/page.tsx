@@ -76,11 +76,15 @@ export default function AdminDashboard() {
   useEffect(() => {
     Promise.all([
       fetch("/api/admin/dashboard").then(r => r.json()),
-      fetch("/api/admin/activity").then(r => r.ok ? r.json() as Promise<ActivityEvent[]> : Promise.resolve([])).catch(() => []),
+      fetch("/api/admin/activity").then(async (r) => {
+        if (!r.ok) return { failed: true as const };
+        return r.json() as Promise<ActivityEvent[]>;
+      }),
     ]).then(([d, events]) => {
       if (d?.error) setError(d.error as string);
       else setData(d as DashboardData);
-      setActivity(events as ActivityEvent[]);
+      if (Array.isArray(events)) setActivity(events);
+      else setError(t("admin.accessDenied"));
     }).catch(() => setError(t("admin.accessDenied")));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

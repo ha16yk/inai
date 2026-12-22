@@ -84,6 +84,10 @@ export function Navbar() {
                 <Link href="/admin">
                   <Button variant="filled" size="sm">{t("nav.admin")}</Button>
                 </Link>
+              ) : role === "developer" ? (
+                <Link href="/developer">
+                  <Button variant="filled" size="sm">{t("nav.dashboard")}</Button>
+                </Link>
               ) : (
                 <Link href="/dashboard">
                   <Button variant="filled" size="sm">{t("nav.dashboard")}</Button>
@@ -132,11 +136,20 @@ export function Navbar() {
             <Link href="/book-demo" onClick={() => setMenuOpen(false)} data-track="cta_click" data-track-label="Book Demo — Mobile Nav">
               <Button variant="outlined" size="sm" className="w-full">{t("nav.bookDemo")}</Button>
             </Link>
+            {!loading && !user && (
+              <Link href="/auth/signin" onClick={() => setMenuOpen(false)}>
+                <Button variant="outlined" size="sm" className="w-full">{t("nav.signIn")}</Button>
+              </Link>
+            )}
             {!loading && (
               user ? (
                 role === "admin" ? (
                   <Link href="/admin" onClick={() => setMenuOpen(false)}>
                     <Button variant="filled" size="sm" className="w-full">{t("nav.admin")}</Button>
+                  </Link>
+                ) : role === "developer" ? (
+                  <Link href="/developer" onClick={() => setMenuOpen(false)}>
+                    <Button variant="filled" size="sm" className="w-full">{t("nav.dashboard")}</Button>
                   </Link>
                 ) : (
                   <Link href="/dashboard" onClick={() => setMenuOpen(false)}>

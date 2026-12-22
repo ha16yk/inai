@@ -36,9 +36,14 @@ export default function ReferralPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, source: "referral-program", message: "Referral program signup" }),
       });
-      if (res.ok) {
+      const data = await res.json().catch(() => ({})) as { duplicate?: boolean };
+      if (res.ok && data.duplicate) {
+        toast({ type: "info", title: "Already received", message: "We already have this email. We'll be in touch." });
+      } else if (res.ok) {
         setSubmitted(true);
-        toast({ type: "success", title: "You're in!", message: "We'll send your referral link within 24 hours." });
+        toast({ type: "success", title: "We'll contact you", message: "Thanks. Someone from InAi will follow up." });
+      } else {
+        toast({ type: "error", title: "Could not send", message: "Try again in a moment." });
       }
     } finally {
       setLoading(false);

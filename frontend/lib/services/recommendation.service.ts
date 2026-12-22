@@ -51,13 +51,27 @@ function toCache(key: string, data: Recommendation[]): void {
 
 // ── Cold-start fallback ───────────────────────────────────────────────────────
 
+/** Scoring slugs are an internal vocabulary. Public links must be real catalogue slugs. */
+const CATALOGUE_SLUG: Record<SolutionSlug, string> = {
+  "crm-automation":         "ai-sales-pipeline",
+  "ai-customer-support":    "customer-support-crm",
+  "analytics-platform":     "real-time-business-dashboard",
+  "voice-ai-agent":         "voice-ai-receptionist",
+  "erp-automation":         "inventory-management-system",
+  "invoice-extraction":     "invoice-billing-automation",
+  "computer-vision":        "defect-detection-system",
+  "hr-automation":          "hr-payroll-automation",
+  "marketing-automation":   "email-sms-marketing-sequences",
+  "predictive-maintenance": "product-quality-inspection",
+};
+
 export const COLD_START_RECOMMENDATIONS: Recommendation[] = [
-  { solution_slug: "crm-automation",      title: "CRM & Sales Automation",        reason: "Most businesses start with sales intelligence to close more deals.",      relevance_score: 0.90, priority: "high"   },
-  { solution_slug: "ai-customer-support", title: "AI Customer Support",           reason: "24/7 automated support reduces costs and improves customer satisfaction.", relevance_score: 0.85, priority: "high"   },
-  { solution_slug: "analytics-platform",  title: "Business Analytics Platform",   reason: "Data-driven decisions are the foundation of any AI transformation.",      relevance_score: 0.80, priority: "high"   },
-  { solution_slug: "voice-ai-agent",      title: "Voice AI Receptionist",         reason: "Automate inbound calls and appointment scheduling instantly.",             relevance_score: 0.75, priority: "medium" },
-  { solution_slug: "erp-automation",      title: "ERP & Operations Automation",   reason: "Streamline inventory, procurement, and production workflows.",             relevance_score: 0.70, priority: "medium" },
-  { solution_slug: "invoice-extraction",  title: "Document & Invoice Extraction", reason: "Eliminate manual data entry from invoices and documents.",                relevance_score: 0.65, priority: "medium" },
+  { solution_slug: CATALOGUE_SLUG["crm-automation"],      title: "CRM & Sales Automation",        reason: "Most businesses start with sales intelligence to close more deals.",      relevance_score: 0.90, priority: "high"   },
+  { solution_slug: CATALOGUE_SLUG["ai-customer-support"], title: "AI Customer Support",           reason: "24/7 automated support reduces costs and improves customer satisfaction.", relevance_score: 0.85, priority: "high"   },
+  { solution_slug: CATALOGUE_SLUG["analytics-platform"],  title: "Business Analytics Platform",   reason: "Data-driven decisions are the foundation of any AI transformation.",      relevance_score: 0.80, priority: "high"   },
+  { solution_slug: CATALOGUE_SLUG["voice-ai-agent"],      title: "Voice AI Receptionist",         reason: "Automate inbound calls and appointment scheduling instantly.",             relevance_score: 0.75, priority: "medium" },
+  { solution_slug: CATALOGUE_SLUG["erp-automation"],      title: "ERP & Operations Automation",   reason: "Streamline inventory, procurement, and production workflows.",             relevance_score: 0.70, priority: "medium" },
+  { solution_slug: CATALOGUE_SLUG["invoice-extraction"],  title: "Document & Invoice Extraction", reason: "Eliminate manual data entry from invoices and documents.",                relevance_score: 0.65, priority: "medium" },
 ];
 
 // ── Template reasons (fallback if Gemini call fails) ─────────────────────────
@@ -171,7 +185,7 @@ export async function getRecommendations(ctx: UserContext): Promise<Recommendati
 
   // Step 4: Merge ranking + reasons
   const result: Recommendation[] = ranked.map((s) => ({
-    solution_slug:   s.slug,
+    solution_slug:   CATALOGUE_SLUG[s.slug],
     title:           s.title,
     reason:          reasons[s.slug] ?? FALLBACK_REASONS[s.slug] ?? "",
     relevance_score: s.score,

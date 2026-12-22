@@ -531,7 +531,7 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
                 <Button variant="filled" size="lg">Book Free Discovery Call →</Button>
               </Link>
               <Link href="/solutions">
-                <Button variant="outlined" size="lg">Browse All 73 Solutions</Button>
+                <Button variant="outlined" size="lg">Browse all solutions</Button>
               </Link>
             </div>
 

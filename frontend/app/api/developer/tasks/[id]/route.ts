@@ -8,7 +8,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { verifySessionFromCookies } from "@/lib/auth/verify-session";
 
-const STATUSES   = ["todo", "in_progress", "done"] as const;
+const STATUSES   = ["todo", "in_progress", "review", "done"] as const;
 const PRIORITIES = ["low", "medium", "high"] as const;
 const UUID_RE    = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -61,7 +61,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
   const db = svc();
-  const { data: task, error: taskErr } = await db.from("developer_tasks").select("id").eq("id", id).eq("developer_id", user.id).single();
+  const { data: task, error: taskErr } = await db.from("developer_tasks").select("id").eq("id", id).eq("developer_id", user.id).maybeSingle();
   if (taskErr) return NextResponse.json({ error: taskErr.message }, { status: 500 });
   if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -91,7 +91,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
   const db = svc();
-  const { data: task, error: taskErr } = await db.from("developer_tasks").select("id").eq("id", id).eq("developer_id", user.id).single();
+  const { data: task, error: taskErr } = await db.from("developer_tasks").select("id").eq("id", id).eq("developer_id", user.id).maybeSingle();
   if (taskErr) return NextResponse.json({ error: taskErr.message }, { status: 500 });
   if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 });
 

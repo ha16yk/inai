@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
@@ -8,9 +8,10 @@ import { Footer } from "@/components/layout/Footer";
 import { BracketLabel } from "@/components/ui/BracketLabel";
 import { Button } from "@/components/ui/Button";
 import { Card3D } from "@/components/ui/Card3D";
-import { useT } from "@/lib/i18n/context";
+import { useLanguage, useT } from "@/lib/i18n/context";
 import {
   CATEGORY_META,
+  solutionIn,
   type Category,
   type Solution,
 } from "@/lib/data/solution-meta";
@@ -37,10 +38,23 @@ function ComplexityDots({ value }: { value: number }) {
  * catalogue lives in the database now.
  */
 export function SolutionsBrowser({ solutions }: { solutions: Solution[] }) {
-  const FEATURED = solutions;
   const t = useT();
+  const { lang } = useLanguage();
+  const localized = useMemo(() => solutions.map((s) => solutionIn(s, lang)), [solutions, lang]);
+  const FEATURED = localized;
   const [activeCategory, setActiveCategory] = useState<Category | "all">("all");
   const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    const cat = new URLSearchParams(window.location.search).get("category");
+    if (cat && cat in CATEGORY_META) setActiveCategory(cat as Category);
+  }, []);
+
+  const countByCategory = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const s of localized) counts[s.category] = (counts[s.category] ?? 0) + 1;
+    return counts;
+  }, [localized]);
 
   const filtered = useMemo(() => {
     return FEATURED.filter((s) => {
@@ -85,8 +99,8 @@ export function SolutionsBrowser({ solutions }: { solutions: Solution[] }) {
             {/* Stats strip */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-bg-border">
               {[
-                { value: "6",       label: t("solutions.stats.solutions") },
-                { value: "6",       label: t("solutions.stats.categories") },
+                { value: String(localized.length), label: t("solutions.stats.solutions") },
+                { value: String(Object.values(countByCategory).filter((n) => n > 0).length), label: t("solutions.stats.categories") },
                 { value: "2–8 wks", label: t("solutions.stats.deploy")    },
                 { value: "24 hrs",  label: t("solutions.stats.quote")     },
               ].map(({ value, label }) => (
@@ -125,7 +139,7 @@ export function SolutionsBrowser({ solutions }: { solutions: Solution[] }) {
                     : "border-bg-border text-text-muted hover:border-text-muted"
                 }`}
               >
-                {t("solutions.allCount")}
+                {t("solutions.allCount")} ({localized.length})
               </button>
               {CATEGORIES.map(([slug, meta]) => (
                 <button
@@ -138,7 +152,7 @@ export function SolutionsBrowser({ solutions }: { solutions: Solution[] }) {
                       : { borderColor: "#1a1a2e", color: "#6b7280" }
                   }
                 >
-                  {meta.icon} {meta.label} (1)
+                  {meta.icon} {meta.label} ({countByCategory[slug] ?? 0})
                 </button>
               ))}
             </div>

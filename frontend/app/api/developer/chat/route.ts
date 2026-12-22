@@ -37,7 +37,7 @@ async function getDevUser() {
     { cookies: { getAll: () => [], setAll: () => {} } },
   );
   const { data: profile } = await svc.from("profiles").select("role").eq("id", userId).single();
-  if (!profile || profile.role !== "developer") return null;
+  if (!profile || !["developer", "admin"].includes(profile.role as string)) return null;
   return { user: { id: userId }, svc };
 }
 
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
     .select("id")
     .eq("id", clientId)
     .eq("assigned_developer_id", user.id)
-    .single();
+    .maybeSingle();
   if (clientProfileErr) return NextResponse.json({ error: clientProfileErr.message }, { status: 500 });
   if (!clientProfile) return NextResponse.json({ error: "Not assigned to this client" }, { status: 403 });
 
@@ -70,8 +70,7 @@ export async function GET(req: NextRequest) {
     .limit(200);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  // Mark client messages as read
-  void svc
+  await svc
     .from("support_messages")
     .update({ read_at: new Date().toISOString() })
     .eq("client_id", clientId)
@@ -109,7 +108,7 @@ export async function POST(req: NextRequest) {
     .select("id")
     .eq("id", clientId)
     .eq("assigned_developer_id", user.id)
-    .single();
+    .maybeSingle();
   if (clientProfileErr) return NextResponse.json({ error: clientProfileErr.message }, { status: 500 });
   if (!clientProfile) return NextResponse.json({ error: "Not assigned to this client" }, { status: 403 });
 

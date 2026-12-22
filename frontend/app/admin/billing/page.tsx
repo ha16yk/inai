@@ -368,7 +368,7 @@ export default function AdminBillingPage() {
                     </td>
                     <td className="py-3 px-4">
                       {inv.payment_proof_url ? (
-                        <a href={inv.payment_proof_url} target="_blank" rel="noopener noreferrer"
+                        <a href={`/api/admin/invoices/${inv.id}/proof`} target="_blank" rel="noopener noreferrer"
                           className="font-mono text-[10px] text-cyan-primary hover:underline tracking-widest uppercase">
                           {t("admin.billing.view")}
                         </a>

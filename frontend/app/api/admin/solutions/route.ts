@@ -72,7 +72,8 @@ export async function POST(req: NextRequest) {
   const short_desc_en = typeof body.short_desc_en === "string" ? body.short_desc_en.trim() : "";
   if (!short_desc_en) return NextResponse.json({ error: "short_desc_en is required" }, { status: 400 });
 
-  const demo_type = typeof body.demo_type === "string" ? body.demo_type : "";
+  let demo_type = typeof body.demo_type === "string" ? body.demo_type : "";
+  if (demo_type === "vision") demo_type = "cv";
   if (demo_type && !VALID_DEMO_TYPES.includes(demo_type)) {
     return NextResponse.json({ error: "Invalid demo_type" }, { status: 400 });
   }

@@ -107,33 +107,27 @@ export async function PATCH(req: NextRequest) {
     updates.full_name = user.email?.split("@")[0] ?? "User";
   }
 
-  // Use UPSERT so it creates the profile row if it doesn't exist yet,
-  // and updates it if it does. Service role bypasses RLS for INSERT case.
+  // Never write role. An upsert that sets role: "client" demotes developers
+  // and admins the next time they save their profile.
   const svc = getSvcClient();
-
-  // First, try with all columns (works after migration 022)
-  const { error } = await svc
+  const { data: existing, error: readErr } = await svc
     .from("profiles")
-    .upsert(
-      { id: user.id, role: "client", ...updates },
-      { onConflict: "id" },
-    );
+    .select("id")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (readErr) return NextResponse.json({ detail: readErr.message }, { status: 500 });
 
-  if (error) {
-    // If optional columns don't exist yet, retry with only full_name
-    if (error.message.includes("column") || error.message.includes("schema cache")) {
-      const { error: retryError } = await svc
-        .from("profiles")
-        .upsert(
-          { id: user.id, role: "client", full_name: updates.full_name },
-          { onConflict: "id" },
-        );
-      if (retryError) return NextResponse.json({ detail: retryError.message }, { status: 500 });
-      // Saved partially — only full_name. Tell client to run migration.
-      return NextResponse.json({ ok: true, partial: true });
-    }
-    return NextResponse.json({ detail: error.message }, { status: 500 });
+  if (existing) {
+    const { error } = await svc.from("profiles").update(updates).eq("id", user.id);
+    if (error) return NextResponse.json({ detail: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
   }
 
+  const { error } = await svc.from("profiles").insert({
+    id: user.id,
+    role: "client",
+    ...updates,
+  });
+  if (error) return NextResponse.json({ detail: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
